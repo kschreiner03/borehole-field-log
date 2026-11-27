@@ -1,5 +1,5 @@
-// Oilfield data kept on this computer: the published Alberta files are fetched (only the parts used), cut into half-degree tiles and
-// searched by area; Petrinex's monthly volumes give a well's production. Addresses are fixed here: nothing a page sends becomes one,
+// Oilfield data kept on this computer: the published Alberta files and Saskatchewan's open map layers are fetched (only the parts
+// used), cut into half-degree tiles, searched by area and drawn as map layers; Petrinex's monthly volumes give a well's production. Addresses are fixed here: nothing a page sends becomes one,
 // and nothing about the user or the project is sent. Runs in a worker thread, so reading a big file never holds up the window.
 import { parentPort, workerData } from 'node:worker_threads';
 import { createInflateRaw, gunzipSync, gzipSync } from 'node:zlib';
@@ -9,11 +9,13 @@ import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
 
 const AER = 'https://static.aer.ca/prd/', PNX = 'https://www.petrinex.gov.ab.ca/publicdata/API/Files/', UA = { 'User-Agent': 'map-client' };
-const { root, job } = workerData, TMP = join(root, 'tmp'), say = m => parentPort.postMessage({ progress: m });
+const { root: R0, job } = workerData, PROV = job.prov === 'SK' ? 'SK' : 'AB', root = R0, TMP = join(root, 'tmp'), say = m => parentPort.postMessage({ progress: m });
 const SRC = {
   wells: { t: 'Wells and licences', mb: 125 }, pipelines: { t: 'Pipelines', mb: 71, u: AER + 'data/pipeline/Pipelines_SHP.zip', e: 'Pipelines_SHP/Pipelines_GCS_NAD83' },
   facilities: { t: 'Facilities', mb: 7, u: AER + 'data/codes/ST102-SHP.zip', e: 'ST102_Facility_GCS_NAD83' }, releases: { t: 'Releases and spills', mb: 9, u: AER + 'documents/data/FIS_EDD_SHP.zip', e: 'Release_Incidents_GCS_NAD83' },
 };
+const SKU = 'https://gis.saskatchewan.ca/egis/rest/services/Economy/', SK_SRC = { wells: 'Wells', path: 'Horizontal well paths', pipelines: 'Pipelines', flow: 'Flowlines', facilities: 'Facilities', releases: 'Spills and releases', orphan: 'Orphan wells and facilities' };
+const KEYS = { AB: Object.keys(SRC), SK: Object.keys(SK_SRC) }, PD = join(R0, PROV);
 /* ---- streams ---- */
 async function get(u, headers = {}) { const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(30 * 60e3) }); if (!r.ok) throw new Error(new URL(u).hostname + ' answered ' + r.status + '.'); return r; }
 async function toFile(u, file, label) { const r = await get(u); let n = 0, t = 0; const body = Readable.fromWeb(r.body); body.on('data', c => { n += c.length; if (n > 500e6) body.destroy(new Error('The file is larger than expected.')); if (Date.now() - t > 500) { t = Date.now(); say(label + ': ' + Math.round(n / 1e6) + ' MB'); } }); await pipeline(body, createWriteStream(file)); return n; }
@@ -53,7 +55,7 @@ async function shp(shpS, dbfS, each) {
 }
 /* ---- making each layer ---- */
 async function makeShp(key) {
-  const s = SRC[key], z = await webZip(s.u), T = new Tiles(join(root, 'AB', key + '.new')), files = [];
+  const s = SRC[key], z = await webZip(s.u), T = new Tiles(join(PD, key + '.new')), files = [];
   for (const x of ['.shp', '.dbf']) { const f = join(TMP, key + x); files.push(f); await pipeline(await z.open(s.e + x, s.t), createWriteStream(f)); }
   await shp(createReadStream(files[0]), createReadStream(files[1]), (r, g, i) => {
     if (key === 'pipelines') { const P = g.filter(l => l.length > 1 && l.every(p => isFinite(p[0]) && Math.abs(p[0]) <= 180)); if (!P.length) return; const A = clean({ 'Licence': r.LICENCE_NO, 'Line': r.LINE_NO, 'Owner': r.COMP_NAME, 'Status': r.SEG_STATUS, 'Substance': r.SUBSTANCE1, 'Other substances': [r.SUBSTANCE2, r.SUBSTANCE3].filter(Boolean).join(', '), 'From': [r.FROM_FAC, r.FROM_LOC].filter(Boolean).join(' '), 'To': [r.TO_FAC, r.TO_LOC].filter(Boolean).join(' '), 'Outside diameter (mm)': r.OUT_DIAMET, 'Wall (mm)': r.WALL_THICK, 'Material': r.PIP_MATERL, 'Grade': r.PIPE_GRADE, 'Maximum pressure (kPa)': r.PIPE_MAOP, 'H2S (mol/kmol)': r.H2S_CONT, 'Stress level (%)': r.STRESSLEVL, 'Joints': r.JOINTMETHD, 'Coating outside': r.EXT_COAT, 'Coating inside': r.INT_COAT, 'Liner': r.LINER_TYPE, 'Length (km)': r.SEG_LENGTH, 'Last occurrence': r.LAST_OCCYR, 'Issued': ymd(r.ORG_ISSUED), 'Licence approved': ymd(r.LICAPPDATE), 'Federally regulated': r.IS_NEB === 'Y' ? 'Yes' : '', 'Position from': r.GEOM_SRCE, 'Field centre': r.FLD_CTR_NM }); const xs = P.flat().map(p => p[0]), ys = P.flat().map(p => p[1]), K = new Set(); for (let a = Math.floor(Math.min(...ys) * 2); a <= Math.floor(Math.max(...ys) * 2); a++) for (let b = Math.floor(Math.min(...xs) * 2); b <= Math.floor(Math.max(...xs) * 2); b++) K.add(a + '_' + b); for (const k of [...K].slice(0, 400)) T.put(k, { i, g: P, a: A }); return; }
@@ -76,18 +78,69 @@ async function surface() {
 }
 async function makeWells() {
   const { M, mod } = await surface(), L = new Map(); await petrinexCsv('AB/Infra/Well%20Licence/CSV', 'Well licences', (l, H) => { const r = rec(H, csv(l)); if (r.LicenceType === 'WELL') L.set(r.LicenceNumber, [r.LicenceLocation, r.DrillingOperationType, r.WellPurpose, r.WellSubstance, r.ProjectedFormation, r.TerminatingFormation, r.ProjectedTotalDepth, r.AERClass, r.HeadLessor]); });
-  const T = new Tiles(join(root, 'AB', 'wells.new')), had = new Set(); let i = 0;
+  const T = new Tiles(join(PD, 'wells.new')), had = new Set(); let i = 0;
   const lic = (r, e) => { const q = L.get(r) || [], s = M.get(r); return { s, q, p: s ? [s[1], s[0]] : (() => { const m = /^(\d\d)-(\d\d)-(\d{3})-(\d\d)W(\d)/.exec(q[0] || e || ''), d = m && dls(+m[1], +m[2], +m[3], +m[4], +m[5]); return d ? [d[1], d[0]] : null; })() }; };
   await petrinexCsv('AB/Infra/Well%20Infrastructure/CSV', 'Wells', (l, H) => {
     const r = rec(H, csv(l)), bot = [r.WellLegalSubdivision, r.WellSection, r.WellTownship, r.WellRange].map(Number), { s, q, p } = lic(r.LicenceNumber, ''), pos = p || (d => d && [d[1], d[0]])(dls(...bot, +r.WellMeridian)); if (!pos) return; had.add(r.LicenceNumber); const num = v => v && +v ? String(+(+v).toFixed(2)) : '';
     T.put(tk(pos[1], pos[0]), { i: i++, p: pos, a: clean({ 'Well name': r.WellName, 'UWI': r.WellID, 'Licence': r.LicenceNumber, 'Licensee': r.LicenseeName, 'Operator': r.LinkedFacilityOperatorLegalName, 'Licence status': r.LicenceStatus, 'Licence status date': r.LicenceStatusDate, 'Well status': [r.WellStatusFluid, r.WellStatusMode, r.WellStatusType, r.WellStatusStructure].map(x => (x || '').trim()).filter(x => x && x !== 'N/A').join(' '), 'Well status date': r.WellStatusDate, 'Licence issued': r.LicenceIssueDate, 'Spud': r.SpudDate || ymd(s?.[3]), 'Finished drilling': r.FinishedDrillDate || ymd(s?.[4]), 'Total depth (m)': num(r.FinalTotalDepth), 'True vertical depth (m)': num(r.MaxTrueVerticalDepth), 'Trajectory': r.HorizontalDrill || 'VERTICAL', 'Ground elevation (m)': s?.[2] ?? '', 'Surface location': q[0], 'Bottom location': bot[0] ? [String(bot[0]).padStart(2, '0'), String(bot[1]).padStart(2, '0'), String(bot[2]).padStart(3, '0'), String(bot[3]).padStart(2, '0')].join('-') + 'W' + r.WellMeridian : '', 'Field': r.FieldName, 'Pool': r.PoolDepositName, 'Area': r.AreaName, 'Substance': q[3], 'Class': q[7], 'Purpose': q[2], 'Operation': q[1], 'Projected formation': q[4], 'Terminating formation': q[5], 'Projected depth (m)': num(q[6]), 'Lessor': q[8], 'Recovery': r.RecoveryMechanismType, 'Linked facility': [r.LinkedFacilityID, r.LinkedFacilityName].map(x => (x || '').trim()).filter(Boolean).join(' '), 'Facility type': r.LinkedFacilitySubTypeDesc, 'Linked since': r.LinkedStartDate, 'Confidential': /NON/.test(r.ConfidentialType || '') ? '' : r.ConfidentialType, 'Orphan': r.OrphanWellFlg === 'Y' ? 'Yes' : '', 'Position from': s ? 'AER surface hole' : 'Legal subdivision only: can be 500 m off' }) });
   });
   T.all(); done('wells', T, mod); }
-function done(key, T, mod) { if (T.n < 100) throw new Error(SRC[key].t + ': almost nothing could be read, so the older copy is kept. The file may have a new layout.'); const to = join(root, 'AB', key); rmSync(to, { recursive: true, force: true }); renameSync(T.dir, to); const st = status(); st[key] = { n: T.n, got: new Date().toISOString(), source: mod ? new Date(mod).toISOString() : null }; writeFileSync(join(root, 'AB', 'status.json'), JSON.stringify(st)); }
-function status() { try { const s = JSON.parse(readFileSync(join(root, 'AB', 'status.json'), 'utf8')), o = {}; for (const k of Object.keys(SRC)) if (s[k] && existsSync(join(root, 'AB', k))) o[k] = s[k]; return o; } catch { return {}; } }
+function done(key, T, mod) { if (T.n < (PROV === 'SK' && key !== 'wells' ? 5 : 100)) throw new Error((PROV === 'SK' ? SK_SRC[key] : SRC[key].t) + ': almost nothing could be read, so the older copy is kept. The source may have changed.'); const to = join(PD, key); rmSync(to, { recursive: true, force: true }); renameSync(T.dir, to); const st = status(); st[key] = { n: T.n, got: new Date().toISOString(), source: mod ? new Date(mod).toISOString() : null }; writeFileSync(join(PD, 'status.json'), JSON.stringify(st)); }
+function status(p = PROV) { try { const s = JSON.parse(readFileSync(join(R0, p, 'status.json'), 'utf8')), o = {}; for (const k of KEYS[p]) if (s[k] && existsSync(join(R0, p, k))) o[k] = s[k]; return o; } catch { return {}; } }
+/* ---- Saskatchewan: its open map layers, read whole, page by page in order ---- */
+const skDate = v => typeof v === 'number' && isFinite(v) ? new Date(v).toISOString().slice(0, 10) : typeof v === 'string' ? v.trim().slice(0, 10) : '', skClean = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]).filter(([, v]) => v != null && v !== '' && v !== 'N/A' && v !== ' ')), skNo = s => String(s ?? '').replace(/\s*\[\d+\]\s*$/, ''), skM = s => { const m = /([\d.]+)/.exec(s || ''); return m && +m[1] ? +(+m[1]).toFixed(1) : ''; };
+const skWell = a => skClean({ 'Well name': a.LEGACYWELLNAME, 'UWI': a.WELLBORECOMPLETION_UWI || a.WELLBORE_UWI, 'CWI': a.WELL_CWI, 'Licence': a.WELLLICENCENUMBER, 'Licensee': skNo(a.WELLLICENCEBUSINESSASSOCIATE), 'Well status': a.WELLSTATUS, 'Completion status': a.WELLBORECOMP_CURRENTSTATUS, 'Completion status since': skDate(a.WELLBORECOMPSTATUS_FROMDATE), 'Completion type': a.WELLBORECOMP_CURRENTCOMPTYPE, 'Licence issued': skDate(a.WELLLICENCEISSUEDATE), 'Spud': skDate(a.WELLDERIVEDSPUDDATE), 'Finished drilling': skDate(a.WELLFINISHDRILLDATE), 'Abandoned': skDate(a.WELLABANDONEDDATE), 'Total depth (m)': skM(a.WELLBORE_BH_MEASUREDDEPTH), 'True vertical depth (m)': skM(a.WELLBORE_BH_TRUEVERTICALDEPTH), 'Trajectory': a.WELLDRILLINGTRAJECTORY, 'Class': a.WELLLAHEECLASSIFICATION, 'Wellbore': [a.WELLBORETYPE, a.WELLBORESTATUS].filter(Boolean).join(', '), 'Zones': a.WELLZONECONFIGTYPE, 'Re-entry': a.WELLREENTRYINDICATOR === 'True' ? 'Yes' : '', 'Completed': skDate(a.INITIALCOMPLETIONDATE), 'On production': skDate(a.ONPRODUCTIONDATE), 'On injection': skDate(a.ONINJECTIONDATE), 'Oil type': a.CRUDEOILTYPE, 'Pool': skNo(a.COMPLETIONPOOL), 'Formation': a.COMPLETIONFORMATIONS, 'Surface location': a.SURFACELANDLOCATION, 'Bottom location': a.BOTTOMHOLELANDLOCATION, 'Municipality': a.RURALMUNICIPALITY, 'Field office': a.SURFACEGEOAREA, 'Reporting stream': a.COMMINGLEDREPORTINGSTREAMID, 'Confidential until': a.WELLOFFCONFIDENTIALDATE > Date.now() ? skDate(a.WELLOFFCONFIDENTIALDATE) : '', 'Position from': 'Saskatchewan surface hole, ' + (a.SURFACELATLONGDATUM || ''), 'Data date': skDate(a.WELLDATAEXTRACTDATE) });
+const skPipe = a => skClean({ 'Licence': a.LICENCENUMBER, 'Segment': a.SEGMENTIDENTIFIER, 'Owner': a.OWNERNAME, 'Name': a.PIPELINENAME, 'Status': a.SEGMENTSTATUS, 'Substance': [a.SUBSTANCE, a.SUBSTANCEQUALIFIER].filter(Boolean).join(', '), 'Other substances': a.SECONDARYSUBSTANCES, 'Type': a.LICENCETYPE, 'Issued': skDate(a.LICENCEISSUEDATE), 'Built': skDate(a.SEGMENTCONSTRUCTIONDATE), 'Data date': skDate(a.DATAEXTRACTTIMESTAMP) });
+const skSpill = a => { const V = [['OILRELEASED', 'OILRECOVERED', 'oil'], ['PRODUCEDWATERRELEASED', 'PRODUCEDWATERRECOVERED', 'produced water'], ['WATERRELEASED', 'WATERRECOVERED', 'water'], ['FRESHWATERRELEASED', 'FRESHWATERRECOVERED', 'fresh water'], ['GASRELEASED', 'GASRECOVERED', 'gas'], ['NATURALGASRELEASED', 'NATURALGASRECOVERED', 'natural gas'], ['CONDENSATERELEASED', 'CONDENSATERECOVERED', 'condensate'], ['DRILLINGFLUIDRELEASED', 'DRILLINGFLUIDRECOVERED', 'drilling fluid'], ['FRACTUREFLUIDRELEASED', '', 'fracture fluid'], ['REFINEDPRODUCTORCHEMICALRELEAS', 'REFINEDPRODUCTORCHEMICALRECOVE', 'refined product or chemical'], ['OTHERRELEASED', 'OTHERRECOVERED', 'other']].filter(v => a[v[0]] > 0).map(v => v[2] + ' ' + a[v[0]] + (v[1] ? ' released, ' + (a[v[1]] || 0) + ' recovered' : ' released')); return skClean({ 'Incident': a.INCIDENTREFID, 'Date': skDate(a.OCCURRENCEDATE ?? a.DATEFOUND), 'Reported': skDate(a.REPORTEDDATE), 'Closed': skDate(a.CLOSEDDATE), 'Type': a.INCIDENTTYPE, 'Status': a.INCIDENTSTATUS, 'Released (m³)': V.join('; '), 'Total released': a.TOTALVOLUMEOFTHESPILLEDRELEASE || '', 'Total recovered': a.TOTALVOLUMERECOVERED || '', 'Reported by': a.REPORTINGBUSINESSASSOCIATENAME, 'Source licence': a.SOURCELICENCENUMBER, 'Location': a.LANDDLSID, 'Area affected': a.SURFACEAREAIMPACTEDBYINCIDENT || '', 'Off lease (%)': a.PERCENTOFFLEASESURFACEAREA, 'Waterbody affected': a.WATERBODYIMPACTEDINDICATOR === 'Yes' ? 'Yes' : '', 'H2S': a.INCIDENTINVOLVINGH2S === 'Yes' ? 'Yes' : '', 'Reclamation report required': a.RECLAMATIONREPORTREQUIRED, 'Position from': a.LATITUDE ? 'Reported position' : 'Land location only' }); };
+const skFac = a => skClean({ 'Type': a.LICTYPE, 'Owner': a.OWNERNAME, 'Licence': a.LICENCENUM, 'Licence status': a.LICSTATUS, 'Status': a.INFRSTATUS, 'Issued': a.LICDATE, 'Built': a.CONSDATE, 'Decommissioned': a.DECOMDATE, 'Location': a.SURFACELOC, 'Field office': a.FIELDOFFIC, 'Outline from': a.GEOMETRYSO, 'Data date': skDate(a.DATAEXTRAC) });
+const skAny = a => skClean(Object.fromEntries(Object.entries(a).filter(([k]) => !/^(OBJECTID|SHAPE)/.test(k)).slice(0, 30).map(([k, v]) => [k.replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()), /date/i.test(k) ? skDate(v) : v])));
+const skOk = p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]) && p[0] > -112 && p[0] < -99 && p[1] > 48.5 && p[1] < 60.5, r6 = v => +(+v).toFixed(6);
+const skPt = g => g && skOk([g.x, g.y]) ? [r6(g.x), r6(g.y)] : null, skLines = g => (g?.paths || g?.rings || []).filter(p => Array.isArray(p) && p.length > 1).map(p => p.filter(q => skOk(q)).map(q => [r6(q[0]), r6(q[1])])).filter(p => p.length > 1);
+const skMid = g => { const r = skLines(g)[0]; if (!r) return null; const xs = r.map(q => q[0]), ys = r.map(q => q[1]); return [r6((Math.min(...xs) + Math.max(...xs)) / 2), r6((Math.min(...ys) + Math.max(...ys)) / 2)]; };
+async function arcAll(url, label, each) {
+  let last = -1, n = 0, total = 0; try { total = (await (await get(url + '/query?where=1%3D1&returnCountOnly=true&f=json')).json()).count || 0; } catch {}
+  for (;;) {
+    const q = url + '/query?where=' + encodeURIComponent('OBJECTID>' + last) + '&orderByFields=OBJECTID&outFields=*&returnGeometry=true&outSR=4326&resultRecordCount=2000&f=json'; let j;
+    for (let t = 0; ; t++) { try { j = await (await get(q)).json(); if (j.error) throw new Error('gis.saskatchewan.ca could not answer (' + (j.error.code || '') + ').'); break; } catch (e) { if (t >= 3) throw e; say(label + ': trying again'); await new Promise(r => setTimeout(r, 3000 * (t + 1))); } }
+    const F = Array.isArray(j.features) ? j.features : []; if (!F.length) break; let top = last;
+    for (const f of F) { const id = +f.attributes?.OBJECTID; if (id > top) top = id; each(f.attributes || {}, f.geometry); }
+    if (!(top > last)) break; last = top; n += F.length; say(label + ': ' + n.toLocaleString('en-CA') + (total ? ' of ' + total.toLocaleString('en-CA') : '')); if (n > 600000) throw new Error(label + ': far more than expected.');
+    if (!j.exceededTransferLimit && F.length < 2000) break;
+  }
+  return n;
+}
+const putLines = (T, i, G, row) => { const xs = G.flat().map(p => p[0]), ys = G.flat().map(p => p[1]), K = new Set(); for (let a = Math.floor(Math.min(...ys) * 2); a <= Math.floor(Math.max(...ys) * 2); a++) for (let b = Math.floor(Math.min(...xs) * 2); b <= Math.floor(Math.max(...xs) * 2); b++) K.add(a + '_' + b); for (const k of [...K].slice(0, 400)) T.put(k, { i, g: G, ...row }); };
+async function makeSk(keys) {
+  const P = 'Petroleum/MapServer/', L = 'Pipelines_and_Flowlines/MapServer/', nt = k => new Tiles(join(PD, k + '.new')); let i = 0;
+  if (keys.includes('wells')) { const T = nt('wells'), H = nt('path'), seen = new Set(), add = (a, p) => { const k = a.WELL_CWI + '|' + (a.WELLBORECOMPLETION_UWI || a.WELLBORE_UWI); if (!p || seen.has(k)) return; seen.add(k); T.put(tk(p[1], p[0]), { i: i++, p, n: a.LEGACYWELLNAME, a: skWell(a) }); };
+    await arcAll(SKU + P + 0, 'Vertical wells', (a, g) => add(a, skPt(g)));
+    await arcAll(SKU + P + 1, 'Horizontal and slant wells', (a, g) => { add(a, a.SURFACELONGITUDE && a.SURFACELATITUDE && skOk([+a.SURFACELONGITUDE, +a.SURFACELATITUDE]) ? [r6(a.SURFACELONGITUDE), r6(a.SURFACELATITUDE)] : null); const G = skLines(g); if (G.length) putLines(H, i++, G, { n: a.LEGACYWELLNAME, a: skWell(a) }); });
+    T.all(); H.all(); done('wells', T); done('path', H); }
+  if (keys.includes('pipelines')) for (const [k, n, t] of [['pipelines', 0, 'Pipelines'], ['flow', 1, 'Flowlines']]) { const T = nt(k); await arcAll(SKU + L + n, t, (a, g) => { const G = skLines(g); if (G.length) putLines(T, i++, G, { n: a.PIPELINENAME || a.OWNERNAME, a: skPipe(a) }); }); T.all(); done(k, T); }
+  if (keys.includes('facilities')) { const T = nt('facilities'); await arcAll(SKU + P + 17, 'Facilities', (a, g) => { const p = skMid(g); if (p) T.put(tk(p[1], p[0]), { i: i++, p, n: a.LICTYPE, a: skFac(a) }); }); T.all(); done('facilities', T); }
+  if (keys.includes('releases')) { const T = nt('releases'); await arcAll(SKU + P + 21, 'Spills and releases', (a, g) => { const p = skPt(g); if (p) T.put(tk(p[1], p[0]), { i: i++, p, n: 'Incident ' + a.INCIDENTREFID, a: skSpill(a) }); }); T.all(); done('releases', T); }
+  if (keys.includes('orphan')) { const T = nt('orphan'); await arcAll(SKU + P + 18, 'Orphan wells', (a, g) => { const p = skPt(g); if (p) T.put(tk(p[1], p[0]), { i: i++, p, n: 'Orphan well', a: skAny(a) }); }); await arcAll(SKU + P + 19, 'Orphan facilities', (a, g) => { const p = skMid(g); if (p) T.put(tk(p[1], p[0]), { i: i++, p, n: 'Orphan facility', a: skAny(a) }); }); T.all(); done('orphan', T); }
+}
+/* ---- drawing: each tile cut down to shapes, a number and a class, kept beside it ---- */
+function cls(key, a) {
+  if (key === 'wells' || key === 'path') { const s = [a['Well status'], a['Licence status'], a['Completion status']].join(' '); return /abandon|\babd\b|reclaim|rec ?cert|rec ?exempt|cancel/i.test(s) ? 1 : /susp/i.test(s) ? 2 : 0; }
+  if (key === 'pipelines' || key === 'flow') { const s = a.Status || ''; return /abandon|removed/i.test(s) ? 1 : /discontinu|inactive/i.test(s) ? 2 : /permit|proposed|to be constructed|approved/i.test(s) ? 3 : 0; }
+  return 0;
+}
+function draw(key, list) {
+  const dir = join(PD, key), out = {};
+  for (const k of list) {
+    const f = join(dir, k + '.gz'), d = join(dir, k + '.d.json'); if (!existsSync(f)) { out[k] = null; continue; }
+    try { if (existsSync(d) && statSync(d).mtimeMs >= statSync(f).mtimeMs) { out[k] = JSON.parse(readFileSync(d, 'utf8')); continue; } } catch {}
+    const P = [], L = [], seen = new Set();
+    for (const l of gunzipSync(readFileSync(f)).toString('utf8').split('\n')) { if (!l) continue; const o = JSON.parse(l); if (seen.has(o.i)) continue; seen.add(o.i); const c = cls(key, o.a || {}); if (o.p) P.push(o.p[0], o.p[1], o.i, c); else if (o.g) L.push([o.i, c, o.g.map(r => r.flat())]); }
+    out[k] = { p: P, l: L }; try { writeFileSync(d, JSON.stringify(out[k])); } catch {}
+  }
+  return out;
+}
 /* ---- searching ---- */
 function segHit(a, b, [x0, y0, x1, y1]) { let t0 = 0, t1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1]; for (const [p, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]]) { if (p === 0) { if (q < 0) return false; } else { const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } } } return true; }
-function search(box, keys) { const st = status(), out = {}; for (const k of keys) { if (!st[k]) continue; const inb = p => p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3], R = tileRows(join(root, 'AB', k), box).filter(o => o.p ? inb(o.p) : o.g.some(l => l.some((q, i) => i && segHit(l[i - 1], q, box)))); out[k] = { rows: R.slice(0, 4000), more: R.length > 4000, got: st[k] }; } return out; }
+function search(box, keys) { const st = status(), out = {}; for (const k of keys) { if (!st[k]) continue; const inb = p => p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3], R = tileRows(join(PD, k), box).filter(o => o.p ? inb(o.p) : o.g.some(l => l.some((q, i) => i && segHit(l[i - 1], q, box)))); out[k] = { rows: R.slice(0, 4000), more: R.length > 4000, got: st[k] }; } return out; }
 /* ---- production: Petrinex volumes, one file a month, kept for the next well ---- */
 async function production(prov, ids, months) {
   const want = new Set(ids), dir = join(root, 'vol'); mkdirSync(dir, { recursive: true }); const out = [], miss = [], d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); let got = 0;
@@ -100,12 +153,15 @@ async function production(prov, ids, months) {
 /* ---- the job ---- */
 const free = () => { try { const s = statfsSync(root); return s.bavail * s.bsize; } catch { return Infinity; } };
 (async () => {
-  mkdirSync(join(root, 'AB'), { recursive: true }); if (job.do === 'search') return search(job.box, job.keys); if (job.do === 'status') return { st: status(), free: free(), src: Object.fromEntries(Object.entries(SRC).map(([k, s]) => [k, { t: s.t, mb: s.mb }])) };
+  mkdirSync(PD, { recursive: true }); if (job.do === 'search') return search(job.box, job.keys); if (job.do === 'draw') return draw(job.keys[0], job.tiles);
+  if (job.do === 'status') return { st: status(), sk: status('SK'), free: free(), src: Object.fromEntries(Object.entries(SRC).map(([k, s]) => [k, { t: s.t, mb: s.mb }])) };
+  if (job.do === 'remove') { rmSync(PD, { recursive: true, force: true }); return { st: {} }; }
   rmSync(TMP, { recursive: true, force: true }); mkdirSync(TMP, { recursive: true });
   try {
-    if (free() < (job.do === 'get' ? 1.6e9 : 4e8)) throw new Error('There is not enough room on this drive (' + (free() / 1e9).toFixed(1) + ' GB free).');
+    if (free() < (job.do === 'get' ? (PROV === 'SK' ? 3e8 : 1.6e9) : 4e8)) throw new Error('There is not enough room on this drive (' + (free() / 1e9).toFixed(1) + ' GB free).');
+    if (job.do === 'get' && PROV === 'SK') { await makeSk(job.keys); return { st: status() }; }
     if (job.do === 'get') { for (const k of job.keys) { say(SRC[k].t); if (k === 'wells') await makeWells(); else await makeShp(k); rmSync(TMP, { recursive: true, force: true }); mkdirSync(TMP, { recursive: true }); } return { st: status() }; }
     if (job.do === 'prod') return await production(job.prov, job.ids, job.months);
     throw new Error('Unknown job.');
-  } finally { rmSync(TMP, { recursive: true, force: true }); for (const k of Object.keys(SRC)) rmSync(join(root, 'AB', k + '.new'), { recursive: true, force: true }); }
+  } finally { rmSync(TMP, { recursive: true, force: true }); for (const k of KEYS[PROV]) rmSync(join(PD, k + '.new'), { recursive: true, force: true }); }
 })().then(r => parentPort.postMessage({ done: r }), e => parentPort.postMessage({ error: e?.message || String(e) }));
