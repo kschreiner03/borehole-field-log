@@ -4641,6 +4641,42 @@ const attMax = b => Math.max(60, Math.ceil(Math.max(0, ...(b.samples || []).flat
 /* ---------- log graphs: one drawing routine for every chart style, water triangles and the lab-result scale ---------- */
 const wTri = (x, y, open, s = 5.5) => `<path d="M${x - s} ${y - s * 1.55}h${2 * s}l${-s} ${s * 1.55}z" style="fill:${open ? '#fff' : 'var(--water)'};stroke:var(--water)" stroke-width="1.2"/>`;
 /* pts: [{y, v, lt, fill, label}] in depth order; X maps a value to x; x0 is the graph's zero line */
+/* EC readings (dS/m) at their own depths, drawn in the style chosen under Layout. The values sit in a strip at the column's right,
+   spread apart so none overlaps another, the plot or the column's edges, with a halo where a grid line passes behind them. */
+const ecRows = b => (b.ecr || []).filter(r => r.v != null && r.depth != null && isFinite(+r.v)).sort((a, c) => a.depth - c.depth);
+const ecTxt = v => String(+(+v).toPrecision(3));
+function ecMax() { const m = Math.max(0, ...projList().flatMap(b => ecRows(b).map(r => +r.v))) || 1, p = 10 ** Math.floor(Math.log10(m)); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= m - 1e-9); }
+function ecSpread(ys, gap, lo, hi) {
+  const n = ys.length; if (!n) return []; if ((n - 1) * gap > hi - lo) gap = (hi - lo) / Math.max(1, n - 1);
+  const o = ys.map(y => Math.min(Math.max(y, lo), hi)); for (let i = 1; i < n; i++) o[i] = Math.max(o[i], o[i - 1] + gap);
+  if (o[n - 1] > hi) { o[n - 1] = hi; for (let i = n - 2; i >= 0; i--) o[i] = Math.min(o[i], o[i + 1] - gap); } return o;
+}
+/* the column's layout: type size that fits, the value strip, and the plot's scale */
+function ecGeo(c, b, fs0) {
+  const graph = lay('ec') !== 'numbers', font = z => `${z}px Arial,Helvetica,sans-serif`, txt = ecRows(b).map(r => ecTxt(r.v)), tw = z => Math.max(0, ...txt.map(t => textW(t, font(z))));
+  const room = graph ? c.w * .4 : c.w - 9, fs = Math.max(fs0 * .65, Math.min(fs0, fs0 * room / Math.max(1, tw(fs0))));   // smaller type rather than crossing the column's edge
+  const xr = c.x + c.w - 3, xl = xr - tw(fs), x0 = c.x + 5, x1 = xl - 6, max = ecMax(), X = v => x0 + Math.min(Math.max(v, 0), max) / max * (x1 - x0);
+  return { graph, fs, font, xr, xl, x0, x1, max, X };
+}
+/* o: { fs, bg, ink, grid, gw, r, bh } */
+function ecColSVG(c, b, Y, top, bot, o) {
+  const G = ecGeo(c, b, o.fs), st = lay('ec'), fs = G.fs, out = [], r = o.r || 2.2;
+  const P = ecRows(b).map(e => ({ e, y: Y(e.depth) })).filter(p => p.y >= top - 1 && p.y <= bot + 1);
+  const ly = ecSpread(P.map(p => p.y), fs + 2, top + fs * .65 + 1.5, bot - fs * .45 - 1.5);
+  if (G.graph) {
+    [0, G.max / 2, G.max].forEach(v => out.push(`<line x1="${G.X(v).toFixed(1)}" x2="${G.X(v).toFixed(1)}" y1="${top}" y2="${bot}" style="stroke:${o.grid}" stroke-width="${o.gw}"/>`));
+    const gap = Math.min(...P.slice(1).map((p, i) => p.y - P[i].y), Infinity);   // bars no taller than the space between readings
+    out.push(profileSVG(P.map(p => ({ v: +p.e.v, y: p.y })), G.X, G.x0, st, { color: 'var(--accent)', r, bh: Math.max(1.5, Math.min(o.bh || 5, gap - 1)), sw: 1.2 }));
+  }
+  const halo = `stroke:${o.bg};stroke-width:${(fs * .35).toFixed(1)}px;stroke-linejoin:round;paint-order:stroke`;
+  P.forEach((p, i) => {
+    if (!G.graph) out.push(`<line x1="${c.x}" x2="${c.x + 3}" y1="${p.y.toFixed(1)}" y2="${p.y.toFixed(1)}" style="stroke:${o.ink}" stroke-width=".8"/>`);
+    const from = G.graph ? G.x1 + 1 : c.x + 3;   // a leader only for a value moved off its depth, kept clear of the plot
+    if (Math.abs(ly[i] - p.y) > .5) out.push(`<path d="M${from.toFixed(1)} ${p.y.toFixed(1)}L${(G.xl - 2).toFixed(1)} ${ly[i].toFixed(1)}" fill="none" style="stroke:var(--muted)" stroke-width=".5"/>`);
+    out.push(`<text x="${G.xr.toFixed(1)}" y="${(ly[i] + fs * .36).toFixed(1)}" text-anchor="end" style="font:${fs.toFixed(2)}px Arial,Helvetica,sans-serif;fill:${o.ink};${halo}"><title>EC ${esc(ecTxt(p.e.v))} dS/m at ${fu(p.e.depth)}${p.e.note ? ' · ' + esc(p.e.note) : ''}</title>${esc(ecTxt(p.e.v))}</text>`);
+  });
+  return out.join('');
+}
 function profileSVG(pts, X, x0, type, o = {}) {
   if (!pts.length) return '';
   const col = o.color || 'var(--accent)', r = o.r || 3, bh = o.bh || 8, out = [], P = pts.map(p => ({ ...p, px: X(p.v) }));
@@ -4650,7 +4686,8 @@ function profileSVG(pts, X, x0, type, o = {}) {
   if ((type === 'line' || type === 'area') && P.length > 1) out.push(`<path d="${path}" fill="none" style="stroke:${col}" stroke-width="${o.sw || 1.5}"/>`);
   if (type === 'step' && P.length) out.push(`<path d="M${x0} ${P[0].y.toFixed(1)}${P.map((p, i) => `H${p.px.toFixed(1)}${i < P.length - 1 ? `V${P[i + 1].y.toFixed(1)}` : ''}`).join('')}" fill="none" style="stroke:${col}" stroke-width="${o.sw || 1.5}"/>`);
   if (type !== 'bars') P.forEach(p => out.push(`<circle cx="${p.px.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" style="fill:${p.lt ? '#fff' : p.fill || col};stroke:${p.fill || col}" stroke-width="1.2"/>`));
-  if (o.labels) P.forEach(p => out.push(`<text x="${(p.px + r + 3).toFixed(1)}" y="${(p.y + 3.5).toFixed(1)}" style="font:${o.fs || 10}px var(--f-mono, monospace);fill:var(--ink)">${esc(p.label ?? p.v)}</text>`));
+  if (o.labels) P.forEach(p => { const t = String(p.label ?? p.v), fit = o.xmax == null || p.px + r + 3 + textW(t, `${o.fs || 10}px monospace`) <= o.xmax;   // a value that would run out of its column goes on the point's left
+    out.push(`<text x="${(fit ? p.px + r + 3 : p.px - r - 3).toFixed(1)}" y="${(p.y + 3.5).toFixed(1)}" ${fit ? '' : 'text-anchor="end" '}style="font:${o.fs || 10}px var(--f-mono, monospace);fill:var(--ink)">${esc(t)}</text>`); });
   return out.join('');
 }
 /* the lab parameter graphed on logs: the one chosen, else the most informative one in the project */
@@ -4796,7 +4833,7 @@ function logSVG(b, W) {
   const cG = { x, w: 104 }; x += cG.w;
   const cWl = { x, w: well ? cG.w : 0 }; x += cWl.w;          // standpipe sits beside the soil column, same width
   const labP = on('lab') ? labGraphParam() : null, GX = graphsOf().map(g => ({ g, G: graphData(b, g), c: { x: 0, w: 150 } }));
-  const fixedRight = (on('obs') ? 170 : 0) + 44 + 22 + (on('n') ? 38 : 0) + ['nplot', 'su', 'w', 'cvc'].filter(on).length * 150 + (labP ? 150 : 0) + GX.length * 150 + (on('water') ? 76 : 0);
+  const fixedRight = (on('obs') ? 170 : 0) + 44 + 22 + (on('n') ? 38 : 0) + ['nplot', 'su', 'w', 'cvc'].filter(on).length * 150 + (on('ec') ? (lay('ec') === 'numbers' ? 72 : 150) : 0) + (labP ? 150 : 0) + GX.length * 150 + (on('water') ? 76 : 0);
   let descW = W - x - fixedRight;
   if (descW < 260) { descW = 260; W = x + descW + fixedRight; }
   const cDs = { x: x + 10, w: descW - 20 }; x += descW;
@@ -4808,6 +4845,7 @@ function logSVG(b, W) {
   const cSu = { x, w: on('su') ? 150 : 0 }; x += cSu.w;
   const cA = { x, w: on('w') ? 150 : 0 }; x += cA.w;
   const cVp = { x, w: on('cvc') ? 150 : 0 }; x += cVp.w;
+  const cEc = { x, w: on('ec') ? (lay('ec') === 'numbers' ? 72 : 150) : 0 }; x += cEc.w;
   const cLb = { x, w: labP ? 150 : 0 }; x += cLb.w;
   for (const e of GX) { e.c.x = x; x += e.c.w; }
   const tEnd = GX.length ? GX[GX.length - 1].c.x + 150 : cLb.x + cLb.w;
@@ -4845,6 +4883,8 @@ function logSVG(b, W) {
     [10, 100, 1000].forEach(v => out.push(`<text class="tick" x="${VX(cVp, v)}" y="${T - 10}" text-anchor="middle">${v >= 1000 ? '1k' : v}</text><line x1="${VX(cVp, v)}" x2="${VX(cVp, v)}" y1="${T - 6}" y2="${T - 2}" style="stroke:var(--muted)"/>`));
     [1, 10, 100, 1000, 1e4].forEach(v => { for (let m = 2; m <= 9 && v < 1e4; m++) out.push(`<line x1="${VX(cVp, v * m)}" x2="${VX(cVp, v * m)}" y1="${T}" y2="${T + H}" style="stroke:var(--grid)" stroke-width=".6"/>`); out.push(`<line x1="${VX(cVp, v)}" x2="${VX(cVp, v)}" y1="${T}" y2="${T + H}" style="stroke:var(--grid)" stroke-width="1.2"/>`); });
   }
+  if (cEc.w) { const G = ecGeo(cEc, b, 11); out.push(`<text class="lbl" x="${cEc.x + cEc.w / 2}" y="40" text-anchor="middle">EC</text><text class="lbl2" x="${cEc.x + cEc.w / 2}" y="54" text-anchor="middle">dS/m</text>`);
+    if (G.graph) [0, G.max / 2, G.max].forEach(v => out.push(`<text class="tick" x="${G.X(v).toFixed(1)}" y="${T - 10}" text-anchor="middle">${ecTxt(v)}</text><line x1="${G.X(v).toFixed(1)}" x2="${G.X(v).toFixed(1)}" y1="${T - 6}" y2="${T - 2}" style="stroke:var(--muted)"/>`)); }
   const LG = labP ? labGraphData(b, labP) : null, LX = v => LGX(cLb, LG.lo, LG.hi, v);
   if (cLb.w) {
     out.push(`<text class="lbl" x="${cLb.x + cLb.w / 2}" y="40" text-anchor="middle">${esc(LAB_PARAMS[labP].label)}</text><text class="lbl2" x="${cLb.x + cLb.w / 2}" y="54" text-anchor="middle">${esc(LAB_PARAMS[labP].unit || '')}, log scale</text>`);
@@ -4865,8 +4905,9 @@ function logSVG(b, W) {
     out.push(`<text class="tick" x="${cD.w - 9}" y="${Math.max(yy + 4, T + 11)}" text-anchor="end">${+v.toFixed(2)}</text>`);
     if (cE.w) out.push(`<text class="tick" x="${cE.x + cE.w - 8}" y="${Math.max(yy + 4, T + 11)}" text-anchor="end">${(toD(b.elevation) - v).toFixed(2)}</text>`);
   }
-  [cD.w, cE.w ? cE.x + cE.w : null, cG.x + cG.w, cWl.w ? cWl.x + cWl.w : null, cOb.w ? cOb.x : null, cSm.x, cTy.x, cN.x, cNp.x, cSu.x, cA.x, cVp.x, cLb.x, ...GX.map(e => e.c.x), cW.x].filter(v => v != null)
-    .forEach(xx => out.push(`<line x1="${xx}" x2="${xx}" y1="${[cSu.x, cA.x, cVp.x, cLb.x, ...GX.map(e => e.c.x)].includes(xx) && xx !== cNp.x ? 28 : T - 2}" y2="${T + H}" style="stroke:${[cSm.x, cNp.x, cSu.x, cA.x, cVp.x, cLb.x, cW.x].includes(xx) ? 'var(--muted)' : 'var(--line)'}"/>`));
+  [cD.w, cE.w ? cE.x + cE.w : null, cG.x + cG.w, cWl.w ? cWl.x + cWl.w : null, cOb.w ? cOb.x : null, cSm.x, cTy.x, cN.x, cNp.x, cSu.x, cA.x, cVp.x, cEc.w ? cEc.x : null, cLb.x, ...GX.map(e => e.c.x), cW.x].filter(v => v != null)
+    .forEach(xx => out.push(`<line x1="${xx}" x2="${xx}" y1="${[cSu.x, cA.x, cVp.x, cEc.x, cLb.x, ...GX.map(e => e.c.x)].includes(xx) && xx !== cNp.x ? 28 : T - 2}" y2="${T + H}" style="stroke:${[cSm.x, cNp.x, cSu.x, cA.x, cVp.x, cLb.x, cW.x].includes(xx) ? 'var(--muted)' : 'var(--line)'}"/>`));
+  if (cEc.w) out.push(ecColSVG(cEc, b, y, T, T + H, { fs: 11, bg: 'var(--panel)', ink: 'var(--ink)', grid: 'var(--grid)', gw: 1, r: 3, bh: 8 }));
   const st = stackBlocks(layers.map((l, i) => ({ y: y(l.top), h: blocks[i].length * 14 + 6 })), T, layers.length ? y(layers[layers.length - 1].bottom) : T + H);
   layers.forEach((l, i) => {
     const y0 = y(l.top), y1 = y(l.bottom), h = y1 - y0;
@@ -4937,7 +4978,7 @@ function logSVG(b, W) {
     extra = Math.max(extra, ly + 14 - (T + H), y1 + 4 - (T + H));
   }
   out.push(profileSVG(npts, NX, NX(0), lay('nplot'), { color: 'var(--accent)', r: 3, bh: 8 }));
-  if (vpts.length) out.push(profileSVG(vpts, v => VX(cVp, v), VX(cVp, 1), vType, { color: 'var(--warn)', r: 3.2, labels: true, fs: LOG_PX }));
+  if (vpts.length) out.push(profileSVG(vpts, v => VX(cVp, v), VX(cVp, 1), vType, { color: 'var(--warn)', r: 3.2, labels: true, fs: LOG_PX, xmax: cVp.x + cVp.w - 2 }));
   for (const e of GX) out.push(graphBody(e.c, e.G, e.g.type, y, T, T + H, { fs: LOG_PX }));
   if (LG) { const fill = p => p.lt ? '#a8743a' : p.hot ? '#d4533f' : '#f6a868', lt = lay('lplot'), det = LG.pts.filter(p => !p.lt || lt !== 'bars');
     out.push(profileSVG(det.map(p => ({ y: y(p.depth), v: p.v, lt: p.lt, fill: fill(p), label: p.label })), LX, cLb.x + 7, lt, { color: '#d4533f', r: 3.2, bh: 9, labels: true, fs: LOG_PX }));
@@ -9517,13 +9558,14 @@ const LAYOUT = {
   nplot: { label: 'SPT N graph', def: 'line', opts: { line: ['Line', 'line'], points: ['Points', 'points'], bars: ['Bars', 'bars'], step: ['Steps', 'step'] }, tip: 'How SPT N values are drawn' },
   smp: { label: 'Samples', def: 'symbols', opts: { symbols: ['Symbols', 'symbols'], icons: ['Icons', 'icons'], codes: ['Type codes', 'codes'] }, tip: 'How sample types are drawn on the log and in the key: standard symbols, small pictures (tube, jar, bag…), or the type code' },
   vplot: { label: 'VOC graph', def: 'line', opts: { line: ['Line', 'line'], bars: ['Bars', 'bars'], points: ['Points', 'points'], area: ['Area', 'area'] }, tip: 'How VOC (headspace) readings are drawn (log scale)' },
+  ec: { label: 'EC readings', def: 'numbers', opts: { numbers: ['Numbers', 'numbers'], points: ['Points', 'points'], line: ['Line', 'line'], bars: ['Bars', 'bars'], step: ['Steps', 'step'] }, tip: 'How EC readings (dS/m) are drawn: numbers at their depths, or a graph with the values beside it' },
   lplot: { label: 'Lab graph', def: 'bars', opts: { bars: ['Bars', 'bars'], points: ['Points', 'points'], line: ['Line', 'line'] }, tip: 'How the chosen lab result is drawn (log scale, guideline dashed)' },
   well: { label: 'Standpipe', def: 'left', opts: { left: ['Beside soil column', 0], right: ['Before the graphs', 1] }, tip: 'Where the standpipe or well diagram sits on the log' },
 };
 const lay = k => { const L = LAYOUT[k], v = S.co.layout?.[k]; return (L.opts[v] || L.opts[L.def || 'normal'])[1]; };
 const PDF_W_BASE = { obs: 92, blows: 44, n: 24, so4: 30, ec: 30, water: 30 };
 const PDF_KEYS = ['obs', 'blows', 'n', 'nplot', 'su', 'w', 'cvc', 'lab', 'so4', 'ec', 'water'];
-const pdfW = k => ['nplot', 'su', 'w', 'cvc', 'lab'].includes(k) ? lay('graph') : PDF_W_BASE[k];
+const pdfW = k => ['nplot', 'su', 'w', 'cvc', 'lab'].includes(k) || (k === 'ec' && lay('ec') !== 'numbers') ? lay('graph') : PDF_W_BASE[k];
 const PDF_DROP = ['so4', 'ec', 'blows', 'lab', 'w', 'su', 'obs', 'nplot', 'cvc'];
 const LOG_PRESETS = {
   essential: { label: 'Essential', tip: 'Depth, elevation, symbol, standpipe, description, samples, SPT N and water level' , cols: { blows: 'off', nplot: 'off', su: 'off', w: 'off', obs: 'off', cvc: 'off', so4: 'off', ec: 'off' } },
@@ -9593,7 +9635,7 @@ function pageSVG(b, pi, pn) {
   const cols = []; let x = M;
   const add = (k, w, h1, h2 = '') => { cols.push({ k, x, w, h1, h2 }); x += w; };
   const RC = [on('obs') && ['ob', pdfW('obs'), 'Observations'], ['sid', Math.round(Math.min(72, Math.max(32, longestId(b) * 4.5 + 8))), (b.samples || []).some(s => s.name) ? 'Sample' : 'No.'], ['sty', lay('smp') === 'symbols' ? 14 : 20, ''], on('blows') && ['blows', pdfW('blows'), 'Blows/', S.units === 'ft' ? '6 in' : '150 mm'], on('n') && ['n', pdfW('n'), 'N'],
-    on('nplot') && ['np', pdfW('nplot'), 'SPT N'], on('su') && ['sp', pdfW('su'), 'Su (kPa)'], on('w') && ['ap', pdfW('w'), 'w (%)'], on('cvc') && ['vp', pdfW('cvc'), 'VOC (ppm)'], on('lab') && labGraphParam() && ['lp', pdfW('lab'), LAB_PARAMS[labGraphParam()].label.replace(/ \(.*\)$/, '').slice(0, 14), LAB_PARAMS[labGraphParam()].unit || ''], ...graphsOf().map((g, i) => ['gx' + i, lay('graph'), graphSeries()[g.series][0].replace(/ \(.*\)$/, '').slice(0, 14), graphSeries()[g.series][1]]), on('so4') && ['so4', pdfW('so4'), 'SO4', '%'], on('ec') && ['ec', pdfW('ec'), 'EC', 'dS/m'], on('water') && ['gw', pdfW('water'), 'Level']].filter(Boolean);
+    on('nplot') && ['np', pdfW('nplot'), 'SPT N'], on('su') && ['sp', pdfW('su'), 'Su (kPa)'], on('w') && ['ap', pdfW('w'), 'w (%)'], on('cvc') && ['vp', pdfW('cvc'), 'VOC (ppm)'], on('lab') && labGraphParam() && ['lp', pdfW('lab'), LAB_PARAMS[labGraphParam()].label.replace(/ \(.*\)$/, '').slice(0, 14), LAB_PARAMS[labGraphParam()].unit || ''], ...graphsOf().map((g, i) => ['gx' + i, lay('graph'), graphSeries()[g.series][0].replace(/ \(.*\)$/, '').slice(0, 14), graphSeries()[g.series][1]]), on('so4') && ['so4', pdfW('so4'), 'SO4', '%'], on('ec') && ['ec', lay('ec') !== 'numbers' ? lay('graph') : Math.round(Math.min(60, Math.max(30, Math.max(0, ...ecRows(b).map(r => textW(ecTxt(r.v), `${LOG_PT * F}px Arial,Helvetica,sans-serif`))) + 14))), 'EC', 'dS/m'], on('water') && ['gw', pdfW('water'), 'Level']].filter(Boolean);
   // soil column up to 52 px and standpipe a little narrower, never squeezing the description under 170 px
   const elevW = b.elevation != null && on('elev') ? 48 : 0, avail = X1 - M - 38 - elevW - RC.reduce((a, c) => a + c[1], 0);
   const symW = Math.max(32, Math.min(lay('sym'), (avail - 170) / (well ? 1.85 : 1))), wellW = Math.round(symW * .85);
@@ -9606,7 +9648,7 @@ function pageSVG(b, pi, pn) {
   // headings and scale numbers are measured so neighbouring columns never run into each other
   const fw = (t, sz, wt = '') => textW(String(t), `${wt} ${(sz * F).toFixed(2)}px Arial,Helvetica,sans-serif`);
   const scaleRow = (c, list, yy) => { let last = -Infinity; for (const [xv, t] of list) { const tw = fw(t, 6), xc = Math.min(Math.max(xv, c.x + 2 + tw / 2), c.x + c.w - 2 - tw / 2); if (xc - tw / 2 < last + 2) continue; last = xc + tw / 2; o.push(T(+xc.toFixed(1), yy, t, { s: 6, c: 'var(--muted)', a: 'middle' })); } };
-  const hy = ib + ibH, hH = ['nplot', 'su', 'w', 'cvc'].some(on) ? 84 : 52, by0 = hy + hH, footH = 196, by1 = H - M - footH, BH = by1 - by0, k = BH / D;
+  const hy = ib + ibH, hH = ['nplot', 'su', 'w', 'cvc'].some(on) || (on('ec') && lay('ec') !== 'numbers') ? 84 : 52, by0 = hy + hH, footH = 196, by1 = H - M - footH, BH = by1 - by0, k = BH / D;
   const Y = dm => by0 + (toD(dm) - d0) * k;
   o.push(`<rect x="${M}" y="${hy}" width="${W - 2 * M}" height="${hH}" style="fill:#e8ecf0;stroke:var(--ink)" stroke-width=".8"/>`);
   // grouped headings, then column headings; test plots carry their symbols and scale
@@ -9645,6 +9687,7 @@ function pageSVG(b, pi, pn) {
   if (LG) scaleRow(C.lp, Array.from({ length: LG.hi - LG.lo + 1 }, (_, i) => 10 ** (LG.lo + i)).map(v => [LX(v), String(v >= 1000 ? (v / 1000) + 'k' : +v.toPrecision(1))]), hy + 58);
   const GXP = graphsOf().map((g, i) => ({ g, c: C['gx' + i], G: graphData(b, g) })).filter(e => e.c);
   for (const { c, G } of GXP) scaleRow(c, G.ticks.map(v => [graphX(c, G, v, 5), String(tickLabel(v))]), hy + 58);
+  if (C.ec && lay('ec') !== 'numbers') { const G = ecGeo(C.ec, b, LOG_PT * F); scaleRow(C.ec, [0, G.max / 2, G.max].map(v => [G.X(v), ecTxt(v)]), hy + 58); }
   // body clip
   o.push(`<defs><clipPath id="body${pi}"><rect x="${M}" y="${by0}" width="${W - 2 * M}" height="${BH}"/></clipPath></defs><g clip-path="url(#body${pi})">`);
   if (C.vp) [1, 10, 100, 1000, 1e4].forEach(v => o.push(line(VX(C.vp, v, 5), by0, VX(C.vp, v, 5), by1, 'var(--grid)', .8)));
@@ -9730,13 +9773,10 @@ function pageSVG(b, pi, pn) {
     else if (s.cvc != null && C.vp) o.push(`<rect x="${C.vp.x + 5}" y="${yy - 3}" width="${Math.max(1, VX(C.vp, s.cvc, 5) - C.vp.x - 5)}" height="6" style="fill:var(--warn)" opacity=".75"/>`, VX(C.vp, s.cvc, 5) + 20 > C.vp.x + C.vp.w ? T(VX(C.vp, s.cvc, 5) - 2, yy + 2.1, s.cvc, { s: LOG_PT, w: 700, c: '#fff', a: 'end' }) : T(VX(C.vp, s.cvc, 5) + 2, yy + 2.3, s.cvc, { s: LOG_PT }));
     if (s.so4 != null && C.so4) o.push(T(C.so4.x + C.so4.w / 2, yy + 3.2, s.so4, { s: LOG_PT, a: 'middle' }));
   }
-  if (C.ec) for (const r of (b.ecr || []).filter(r => r.v != null && r.depth != null)) {   // EC readings at their own depths, a tick at the depth
-    const yy = Y(r.depth); if (yy < by0 - 2 || yy > by1 + 2) continue;
-    o.push(line(C.ec.x, yy, C.ec.x + 3, yy, 'var(--ink)', .6), T(C.ec.x + C.ec.w / 2 + 1, yy + 3.2, r.v, { s: LOG_PT, a: 'middle' }));
-  }
+  if (C.ec) o.push(ecColSVG(C.ec, b, Y, by0, by1, { fs: LOG_PT * F, bg: '#fff', ink: 'var(--ink)', grid: 'var(--grid)', gw: .8, r: 2.2, bh: 5 }));
   for (const e of GXP) o.push(graphBody(e.c, e.G, e.g.type, Y, by0, by1, { pad: 5, r: 2.2, bh: 6, sw: 1.2, fs: LOG_PT * F, gw: .8, minH: 9 }));
   if (C.np) o.push(profileSVG(pts, NX, NX(0), lay('nplot'), { color: 'var(--accent)', r: 2.2, bh: 5, sw: 1.2 }));
-  if (vpts.length) o.push(profileSVG(vpts, v => VX(C.vp, v, 5), VX(C.vp, 1, 5), lay('vplot'), { color: 'var(--warn)', r: 2.2, sw: 1.2, labels: true, fs: LOG_PT * F }));
+  if (vpts.length) o.push(profileSVG(vpts, v => VX(C.vp, v, 5), VX(C.vp, 1, 5), lay('vplot'), { color: 'var(--warn)', r: 2.2, sw: 1.2, labels: true, fs: LOG_PT * F, xmax: C.vp.x + C.vp.w - 2 }));
   if (LG) { const fill = q => q.lt ? '#a8743a' : q.hot ? '#d4533f' : '#f6a868', lt = lay('lplot'), det = LG.pts.filter(q => !q.lt || lt !== 'bars');
     o.push(profileSVG(det.map(q => ({ y: Y(q.depth), v: q.v, lt: q.lt, fill: fill(q), label: q.label })), LX, C.lp.x + 5, lt, { color: '#d4533f', r: 2.2, bh: 6, sw: 1.2, labels: true, fs: LOG_PT * F }));
     if (lt === 'bars') LG.pts.filter(q => q.lt).forEach(q => o.push(`<circle cx="${LX(q.v)}" cy="${Y(q.depth)}" r="2.2" style="fill:#fff;stroke:#a8743a" stroke-width="1"/>`, T(LX(q.v) + 4, Y(q.depth) + 2.2, q.label, { s: LOG_PT, c: 'var(--muted)' }))); }
@@ -14747,7 +14787,7 @@ function layerFeatures(L) {
   return out;
 }
 /* a small chart of a profile: distance against value, the boreholes marked */
-function profileSVG(rows, line) {
+function gisProfileSVG(rows, line) {
   const v = rows.filter(r => r[1] != null); if (v.length < 2) return '';
   const W = 300, H = 150, m = { l: 40, r: 8, t: 8, b: 24 }, d1 = v[v.length - 1][0], lo = Math.min(...v.map(r => r[1])), hi = Math.max(...v.map(r => r[1])), pad = (hi - lo) * .1 || .5;
   const X = d => m.l + d / (d1 || 1) * (W - m.l - m.r), Y = z => H - m.b - (z - lo + pad) / (hi - lo + 2 * pad) * (H - m.t - m.b);
@@ -14806,7 +14846,7 @@ async function gpMore(k, T, prm) {
     if (!need(Lg)) return; const ln = secLineOf()?.pts || sectionList().filter(b => b.easting != null).map(b => [b.easting, b.northing]); if (ln.length < 2) { toast('Draw a section line first (Settings › Section line).'); return; }
     const { r, j } = await go({ kind: 'rast', method: 'profile', rasters: { a: gridOf(Lg) }, line: ln.map(q => [+q[0].toFixed(2), +q[1].toFixed(2)]), params: prm.step > 0 ? { step: prm.step } : {} }, Lg.name + ' along ' + (secLineOf() ? 'section ' + secLetters() : 'the section'));
     if (!r?.ok) return; const v = r.profile.filter(q => q[1] != null), lo = Math.min(...v.map(q => q[1])), hi = Math.max(...v.map(q => q[1]));
-    fin(j, `${Lg.name} along ${secLetters()}: ${Math.round(r.profile.at(-1)?.[0] || 0)} m long, ${lo.toFixed(2)} to ${hi.toFixed(2)} m; ${r.profile.length} points.`, { name: 'Profile line ' + secLetters(), kind: 'path', path: ln, color: '#7a5230', note: Math.round(r.profile.at(-1)?.[0] || 0) + ' m' }, profileSVG(r.profile));
+    fin(j, `${Lg.name} along ${secLetters()}: ${Math.round(r.profile.at(-1)?.[0] || 0)} m long, ${lo.toFixed(2)} to ${hi.toFixed(2)} m; ${r.profile.length} points.`, { name: 'Profile line ' + secLetters(), kind: 'path', path: ln, color: '#7a5230', note: Math.round(r.profile.at(-1)?.[0] || 0) + ' m' }, gisProfileSVG(r.profile));
     return;
   }
   if (k === 'terr_cutfill') {
