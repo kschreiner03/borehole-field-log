@@ -12258,12 +12258,12 @@ const BASEMAPS = {
 };
 /* one dated picture from the World Imagery Wayback archive, chosen with Find satellite imagery */
 Object.defineProperty(BASEMAPS, 'wb', { enumerable: true, get() { const w = siteOf()?.wb; if (!w) return undefined;
-  if (w.sg) return ['Air photo ' + w.d + ' (Saskatchewan SGIC)', sgicUrl(w.sg.y, w.sg.b), 20, 'Orthophoto © Saskatchewan Geospatial Imagery Collaborative (SGIC), ' + w.d];
+  if (w.sg) return ['Air photo ' + w.d + ' (Saskatchewan SGIC)', sgicUrl(w.sg.y, w.sg.b), 20, 'Orthophoto © Saskatchewan Geospatial Imagery Collaborative (SGIC), ' + w.d, { full: true }];
   return ['Satellite, taken ' + w.d + ' (Esri Wayback)', 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/' + w.r + '/{z}/{y}/{x}', 19, 'Imagery © Esri, Maxar, Earthstar Geographics · World Imagery Wayback ' + w.rel + ', picture taken ' + w.d]; } });
 /* one Saskatchewan provincial photo flight (SGIC), by year and project block, as map pictures */
 const SGIC = 'https://gis.saskatchewan.ca/imagery/rest/services/SGIC_Public_Orthophotos/ImageServer';
 function sgicUrl(y, b) { const mr = encodeURIComponent(JSON.stringify({ mosaicMethod: 'esriMosaicAttribute', where: `Category=1 AND Year_of_Data=${+y} AND Project_Area_Name='${String(b).replace(/'/g, "''")}'`, sortField: 'Year_of_Data', sortValue: '3000', ascending: true }));
-  return SGIC + '/exportImage?bbox={bbox}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&f=image&mosaicRule=' + mr; }
+  return SGIC + '/exportImage?bbox={bbox}&bboxSR=3857&imageSR=3857&size=512,512&format=jpg&compressionQuality=92&interpolation=RSP_CubicConvolution&f=image&mosaicRule=' + mr; }   // twice the pixels of a tile: sharp on high-density screens and in PDFs
 const basemapKey = () => BASEMAPS[siteOf()?.basemap] ? siteOf().basemap : 'imagery';
 const crsZone = () => { const m = /zone\s*(\d{1,2})/i.exec(projList().find(b => b.crs)?.crs || ''); return m ? +m[1] : siteOf()?.zone || 12; };
 const zoneOfLon = lon => Math.floor((lon + 180) / 6) + 1;
@@ -12397,7 +12397,7 @@ function basePaint() {
   const cv = { items: [], attr: [], want: [], ahead: [], miss: 0 };
   basemapSVG(W, H, cx, cy, sc, 1, cv); if (S.lyr.svc !== false && baseSvc()) servicesSVG(W, H, cx, cy, sc, cv);
   if (ask) { cv.want.sort((a, b) => a[1] - b[1]); for (const [u] of cv.want) fetchTile(u); if (cv.apple?.length) appleWant(cv.apple); if (!cv.miss) for (const u of cv.ahead) fetchTile(u); }
-  const g = c.getContext('2d'), key = basemapKey() + curProj() + crsZone() + JSON.stringify(servicesOf().map(s => [s.id, s.off, s.op])) + S.lyr.base + S.lyr.svc; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph); g.imageSmoothingQuality = 'high';
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; const key = basemapKey() + curProj() + crsZone() + JSON.stringify(servicesOf().map(s => [s.id, s.off, s.op])) + S.lyr.base + S.lyr.svc; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph); g.imageSmoothingQuality = 'high';
   if (cv.bg && S.lyr.base !== false) { g.fillStyle = cv.bg; g.fillRect(0, 0, pw, ph); }
   const A = BM.at; if (cv.miss && A && A.key === key) { const s = sc / A.sc; g.drawImage(BM.snap, (W / 2 + (A.cx - cx) * sc - A.W / 2 * s) * k, (H / 2 - (A.cy - cy) * sc - A.H / 2 * s) * k, A.W * s * k, A.H * s * k); }
   for (const q of cv.items) { g.globalAlpha = q.op; if (q.clip) { g.save(); g.setTransform(k, 0, 0, k, 0, 0); g.beginPath(); q.clip.forEach((p, n) => g[n ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.clip(); } const m = q.m; g.setTransform(k * m[0], k * m[1], k * m[2], k * m[3], k * m[4], k * m[5]); const w = q.b.width / q.q, h = q.b.height / q.q; g.drawImage(q.b, q.x * w, q.y * h, w, h, 0, 0, q.w, q.h); if (q.clip) g.restore(); }
@@ -12478,9 +12478,9 @@ function basemapSVG(W, H, cx, cy, sc, op = 1, cv) {
 }
 /* cv: the pieces are collected for the canvas instead of written as SVG */
 function tilesSVG(key, W, H, cx, cy, sc, op, cv) {
-  const zone = crsZone(), [, url, zmax, attr] = typeof key === 'string' ? BASEMAPS[key] : key, [lat0] = utmToLL(cx, cy, zone);
+  const zone = crsZone(), [, url, zmax, attr, opt = {}] = typeof key === 'string' ? BASEMAPS[key] : key, [lat0] = utmToLL(cx, cy, zone);
   const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => utmToLL(cx + sx * W / 2 / sc, cy + sy * H / 2 / sc, zone));
-  let z = Math.max(1, Math.min(zmax, Math.round(Math.log2(156543.03392 * Math.cos(lat0 * Math.PI / 180) * sc)) - (url.includes('{bbox}') ? 1 : 0))), x0, x1, y0, y1;
+  let z = Math.max(1, Math.min(zmax, Math.round(Math.log2(156543.03392 * Math.cos(lat0 * Math.PI / 180) * sc)) - (url.includes('{bbox}') && !opt.full ? 1 : 0))), x0, x1, y0, y1;   // opt.full: a service sharp enough to ask at the map's own zoom
   for (;; z--) { x0 = Math.floor(Math.min(...corners.map(c => lon2tx(c[1], z)))); x1 = Math.floor(Math.max(...corners.map(c => lon2tx(c[1], z)))); y0 = Math.floor(Math.min(...corners.map(c => lat2ty(c[0], z)))); y1 = Math.floor(Math.max(...corners.map(c => lat2ty(c[0], z)))); if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 64 || z <= 1) break; }
   const tileAhead = L => { for (const [a, b, c] of L) { const n = 2 ** a; if (a < 1 || b < 0 || c < 0 || b >= n || c >= n) continue; const u = tileUrl(a, b, c); if (!S.tiles.has(u) && !S.tileBad.has(u)) cv.ahead.push(u); } };
   const X = e => W / 2 + (e - cx) * sc, Y = n => H / 2 - (n - cy) * sc, P = (tx, ty) => { const [e, n] = llToUtm(ty2lat(ty, z), tx2lon(tx, z), zone); return [X(e), Y(n)]; }, o = [];
