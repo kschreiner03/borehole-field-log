@@ -8212,10 +8212,14 @@ async function importBorehole(file) {
    with how it compares with the copy here (new, newer, older, the same), and the ones ticked are added or replace the copy here, with
    their photos. So several people can log separately and bring their boreholes together. A borehole matches by its id, else its name. */
 async function importFromFile(file) {
+  try { await importFromFile0(file); } catch (e) { console.error(e); toast(`${file?.name || 'The file'} could not be added: ${e?.message || e}`); }
+}
+async function importFromFile0(file) {
   if (S.readOnly) { toast('This log is view only; boreholes cannot be imported into it.'); return; }
-  let data = null; try { data = JSON.parse(await file.text()); } catch { /* not JSON */ }
+  let data = null; try { data = JSON.parse(await file.text()); } catch { toast(`${file.name} is not a Borehole Field Log file (.bhp, .bhlog or .bh).`); return; }
   if (data?.kind === 'borehole') { await importBorehole(file); return; }
-  const list = (Array.isArray(data) ? data : data?.boreholes || []).filter(r => r && typeof r === 'object' && !r.example);
+  const all = (Array.isArray(data) ? data : data?.boreholes || []).filter(r => r && typeof r === 'object'), list = all.filter(r => !r.example);
+  if (all.length && !list.length) { toast(`${file.name} only has the built-in example boreholes, which are not added.`); return; }
   if (!list.length || (data?.app && data.app !== 'borehole-field-log')) { toast(`${file.name} has no boreholes this app can read.`); return; }
   const into = cur() || projList()[0], here = projList(), dlg = (r) => r ? new Date(r).toLocaleDateString('en-CA') : '—';
   const rows = list.map((raw, i) => { const mine = here.find(b => b.id === raw.id) || here.find(b => (b.name || '').trim().toLowerCase() === (raw.name || '').trim().toLowerCase());
@@ -8224,9 +8228,10 @@ async function importFromFile(file) {
   dialog('Add boreholes from ' + esc(file.name), `<p class="note" style="margin:0 0 8px">Ticked boreholes go into <b>${esc(into ? projKey(into) || 'this project' : 'a new project')}</b>, with their photos. One already here (same id or name) is replaced by the file's copy; the rest of your project is not touched.</p>
     <div class="scroll-x" style="max-height:52vh;overflow:auto"><table class="sum"><thead><tr><th></th><th>Borehole</th><th>From project</th><th class="r">Layers</th><th class="r">Samples</th><th>Last edited</th><th>Here</th></tr></thead><tbody>`
     + rows.map(r => `<tr><td><input type="checkbox" data-impf="${r.i}" ${r.st === 'new' || r.st === 'newer' ? 'checked' : ''} aria-label="Add ${esc(r.raw.name || 'borehole')}"></td><td><b>${esc(r.raw.name || 'unnamed')}</b></td><td>${esc(r.raw.project || '—')}</td><td class="r">${(r.raw.layers || []).length}</td><td class="r">${(r.raw.samples || []).length}</td><td>${dlg(r.raw.updated)}</td><td class="note">${say[r.st]}${r.mine && r.st !== 'new' ? ' (yours: ' + dlg(r.mine.updated) + ')' : ''}</td></tr>`).join('')
-    + '</tbody></table></div>', '<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="impf-go">Add ticked boreholes</button>');
+    + '</tbody></table></div>' + (rows.every(r => r.st === 'same' || r.st === 'older') ? '<p class="note" style="margin:8px 0 0"><b>Nothing is ticked:</b> every borehole in this file is the same as yours or older. Tick any you still want to bring in.</p>' : ''), '<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="impf-go">Add ticked boreholes</button>');
   $('#impf-go').onclick = async () => {
-    const pick = rows.filter(r => document.querySelector(`[data-impf="${r.i}"]`)?.checked); closeOverlay(); if (!pick.length) return;
+    const pick = rows.filter(r => document.querySelector(`[data-impf="${r.i}"]`)?.checked); if (!pick.length) { toast('Tick the boreholes to add first.'); return; } closeOverlay();
+    try {
     const at = new Date().toISOString(), photos = Array.isArray(data.photos) ? data.photos : []; let n = 0, rp = 0;
     for (const r of pick) {
       const b = normalize(structuredClone(r.raw)), from = b.id; delete b.example;
@@ -8239,6 +8244,7 @@ async function importFromFile(file) {
     if (S.mode === 'local') store.saveLocal();
     S.sel = S.sel && S.bh.has(S.sel) ? S.sel : [...S.bh.keys()][0]; S.formStale = true; render(); setSync();
     toast([n && `${n} borehole${n === 1 ? '' : 's'} added`, rp && `${rp} replaced`].filter(Boolean).join(', ') + ' from ' + file.name + '.');
+    } catch (e) { console.error(e); toast('The boreholes could not all be added: ' + (e?.message || e)); }
   };
 }
 /* opening a .bh file (Open…, or a double-click) puts the borehole back in its own project, not the one open here; the file is
