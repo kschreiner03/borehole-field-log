@@ -28,7 +28,7 @@ if (left) { console.error('the offline build still loads', left); process.exit(1
 // that ever slipped through as markup could not run; the page reaches only the map tile servers. Apple Maps pictures and the
 // update check go through the desktop shell, not the page.
 const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
-const MAPS = 'https://server.arcgisonline.com https://tile.openstreetmap.org https://wayback.maptiles.arcgis.com';
+const MAPS = 'https://server.arcgisonline.com https://tile.openstreetmap.org https://wayback.maptiles.arcgis.com https://gis.saskatchewan.ca/imagery/';
 // Find satellite imagery: Esri's Wayback archive, its picture metadata, and the one file listing its releases
 const WAYBACK = 'https://metadata.maptiles.arcgis.com https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json';
 const CSP = [`default-src 'none'`, `script-src 'self' ${hashes.join(' ')}`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob: ${MAPS}`,

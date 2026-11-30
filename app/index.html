@@ -12262,7 +12262,13 @@ const BASEMAPS = {
   grey: ['Light grey (Esri), for printing', 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false', 16, 'Basemap © Esri and contributors'],
 };
 /* one dated picture from the World Imagery Wayback archive, chosen with Find satellite imagery */
-Object.defineProperty(BASEMAPS, 'wb', { enumerable: true, get() { const w = siteOf()?.wb; return w ? ['Satellite, taken ' + w.d + ' (Esri Wayback)', 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/' + w.r + '/{z}/{y}/{x}', 19, 'Imagery © Esri, Maxar, Earthstar Geographics · World Imagery Wayback ' + w.rel + ', picture taken ' + w.d] : undefined; } });
+Object.defineProperty(BASEMAPS, 'wb', { enumerable: true, get() { const w = siteOf()?.wb; if (!w) return undefined;
+  if (w.sg) return ['Air photo ' + w.d + ' (Saskatchewan SGIC)', sgicUrl(w.sg.y, w.sg.b), 20, 'Orthophoto © Saskatchewan Geospatial Imagery Collaborative (SGIC), ' + w.d];
+  return ['Satellite, taken ' + w.d + ' (Esri Wayback)', 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/' + w.r + '/{z}/{y}/{x}', 19, 'Imagery © Esri, Maxar, Earthstar Geographics · World Imagery Wayback ' + w.rel + ', picture taken ' + w.d]; } });
+/* one Saskatchewan provincial photo flight (SGIC), by year and project block, as map pictures */
+const SGIC = 'https://gis.saskatchewan.ca/imagery/rest/services/SGIC_Public_Orthophotos/ImageServer';
+function sgicUrl(y, b) { const mr = encodeURIComponent(JSON.stringify({ mosaicMethod: 'esriMosaicAttribute', where: `Category=1 AND Year_of_Data=${+y} AND Project_Area_Name='${String(b).replace(/'/g, "''")}'`, sortField: 'Year_of_Data', sortValue: '3000', ascending: true }));
+  return SGIC + '/exportImage?bbox={bbox}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&f=image&mosaicRule=' + mr; }
 const basemapKey = () => BASEMAPS[siteOf()?.basemap] ? siteOf().basemap : 'imagery';
 const crsZone = () => { const m = /zone\s*(\d{1,2})/i.exec(projList().find(b => b.crs)?.crs || ''); return m ? +m[1] : siteOf()?.zone || 12; };
 const zoneOfLon = lon => Math.floor((lon + 180) / 6) + 1;
@@ -12289,7 +12295,7 @@ const tileStore = {
 /* ---------- map services (WMS, WMTS, ArcGIS, tiles) kept with the project: site.services [{ id, name, url, zmax, attr, op, off }].
    Every one is drawn as web tiles, so it lands right in the project's UTM. Pictures come through the shell, from allowed hosts only,
    and are kept on this computer once seen. ---------- */
-const BASE_HOST = /^https:\/\/(server\.arcgisonline\.com|tile\.openstreetmap\.org|wayback\.maptiles\.arcgis\.com)\//;
+const BASE_HOST = /^https:\/\/(server\.arcgisonline\.com|tile\.openstreetmap\.org|wayback\.maptiles\.arcgis\.com|gis\.saskatchewan\.ca\/imagery)\//;
 const mercBox = (z, x, y) => { const R0 = 20037508.342789244, k = 2 * R0 / 2 ** z; return [(x * k - R0).toFixed(4), (R0 - (y + 1) * k).toFixed(4), ((x + 1) * k - R0).toFixed(4), (R0 - y * k).toFixed(4)].join(','); };
 const svcHost = u => { try { return new URL(u.replace(/\{[^}]*\}/g, '0')).hostname; } catch { return ''; } };
 const servicesOf = () => siteOf()?.services || [];
@@ -13702,7 +13708,14 @@ async function wbCaptures(lat, lon, z, step) {
     const q = await wbJson(`${c.meta}/${23 - z}/query?f=json&where=1%3D1&geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=SRC_DATE2,SRC_RES,SRC_ACC,SRC_DESC,NICE_DESC&returnGeometry=false`);
     const a = q.features?.[0]?.attributes; if (a) Object.assign(c, { taken: a.SRC_DATE2 ? new Date(a.SRC_DATE2).toISOString().slice(0, 10) : '', res: a.SRC_RES, acc: a.SRC_ACC, src: a.NICE_DESC || a.SRC_DESC || '' });
   } catch {} }));
-  return out.filter((c, i) => !i || !(c.taken && c.taken === out[i - 1].taken && c.src === out[i - 1].src));   // a picture re-published (colour, seams) counts once
+  return out.filter((c, i) => !i || !(c.taken && c.taken === out[i - 1].taken && c.res === out[i - 1].res));   // a picture re-published (colour, seams, a renamed provider) counts once
+}
+/* Saskatchewan's own photo flights at a place: [{id, sg:{y, b}, taken (year), res, src, rel}] */
+async function sgicCaptures(lat, lon) {
+  if (lat < 48.9 || lat > 60.1 || lon < -110.1 || lon > -101.3) return [];
+  const q = await wbJson(SGIC + '/query?f=json&where=Category%3D1&geometry=' + lon + ',' + lat + '&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=Year_of_Data,Resolution,Source,Project_Area_Name&returnGeometry=false');
+  const seen = new Map(); for (const f of q.features || []) { const a = f.attributes, k = a.Year_of_Data + '|' + a.Project_Area_Name; if (a.Year_of_Data && !seen.has(k)) seen.set(k, { id: 'sg:' + k, sg: { y: a.Year_of_Data, b: a.Project_Area_Name }, taken: String(a.Year_of_Data), res: a.Resolution, src: 'SK air photo (SGIC' + (a.Source ? ', ' + String(a.Source).replace(/^SGIC-/, '') : '') + ')', rel: a.Project_Area_Name }); }
+  return [...seen.values()];
 }
 function imgFindPlace(prm) {
   const z = crsZone(), p = planOf?.(), w = p?.wcs?.[0], B = projList().filter(b => b.easting != null && b.northing != null);
@@ -13711,14 +13724,15 @@ function imgFindPlace(prm) {
   if (B.length) return { e: B.reduce((a, b) => a + b.easting, 0) / B.length, n: B.reduce((a, b) => a + b.northing, 0) / B.length, what: 'the middle of the boreholes', z };
   return S.mv ? { e: S.mv.cx, n: S.mv.cy, what: 'the middle of the map in view', z } : null;
 }
-const wbRes = v => v == null ? '—' : v < 1 ? Math.round(v * 100) + ' cm' : +v.toFixed(1) + ' m';
+const wbRes = v => v == null ? '—' : v < 1 ? Math.round(v * 100) + ' cm' : +(+v).toFixed(1) + ' m';
+const wbThumb = (c, lat, lon) => { const z = 17, x = Math.floor(lon2tx(lon, z)), y = Math.floor(lat2ty(lat, z)); return c.sg ? sgicUrl(c.sg.y, c.sg.b).replace('{bbox}', mercBox(z, x, y)) : WB_HOST + '/WMTS/1.0.0/default028mm/MapServer/tile/' + c.r + '/' + z + '/' + y + '/' + x; };
 function imgFindHTML(C, lat, lon, z) {   // one row per picture, narrow enough for the side panel
-  const cur = siteOf()?.basemap === 'wb' ? siteOf()?.wb?.r : null, tx = Math.floor(lon2tx(lon, 17)), ty = Math.floor(lat2ty(lat, 17));
+  const w = siteOf()?.basemap === 'wb' ? siteOf()?.wb : null, cur = w ? w.id || String(w.r) : null;
   return '<ul class="wb-t" style="list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px">' + C.map(c => '<li style="display:flex;gap:10px;align-items:center">'
-      + '<img src="' + WB_HOST + '/WMTS/1.0.0/default028mm/MapServer/tile/' + c.r + '/17/' + ty + '/' + tx + '" width="64" height="64" loading="lazy" alt="" style="flex:none;display:block;border-radius:4px;background:var(--panel-2)">'
-      + '<div style="flex:1;min-width:0"><b>' + esc(c.taken || 'Date not given') + '</b><div class="note">' + wbRes(c.res) + (c.acc && c.acc < 999 ? ', within ' + +(+c.acc).toFixed(1) + ' m' : '') + (c.src ? ' · ' + esc(c.src) : '') + '</div><div class="note">Wayback ' + esc(c.rel) + '</div></div>'
-      + (cur === c.r ? '<span class="note" style="flex:none">On the map</span>' : '<button type="button" class="btn" style="flex:none" data-wbuse="' + c.r + '" data-wbd="' + esc(c.taken || c.rel) + '" data-wbrel="' + esc(c.rel) + '">Show on map</button>') + '</li>').join('')
-    + '</ul><p class="note" style="margin-top:8px">The sharpness is the picture\'s own ground size per pixel. Back to today\'s imagery: Basemap › Satellite imagery (Esri). Imagery © Esri, Maxar, Earthstar Geographics and the providers named.</p>';
+      + '<img src="' + esc(wbThumb(c, lat, lon)) + '" width="64" height="64" loading="lazy" alt="" style="flex:none;display:block;border-radius:4px;background:var(--panel-2)">'
+      + '<div style="flex:1;min-width:0"><b>' + esc(c.taken || 'Date not given') + '</b><div class="note">' + wbRes(c.res) + (c.acc && c.acc < 999 ? ', within ' + +(+c.acc).toFixed(1) + ' m' : '') + (c.src ? ' · ' + esc(c.src) : '') + '</div><div class="note">' + (c.sg ? 'Flight block ' : 'Wayback ') + esc(c.rel) + '</div></div>'
+      + (cur === (c.id || String(c.r)) ? '<span class="note" style="flex:none">On the map</span>' : '<button type="button" class="btn" style="flex:none" data-wbuse="' + esc(c.id || String(c.r)) + '">Show on map</button>') + '</li>').join('')
+    + '</ul><p class="note" style="margin-top:8px">The sharpness is the picture\'s own ground size per pixel. Back to today\'s imagery: Basemap › Satellite imagery (Esri). Imagery © Esri, Maxar, Earthstar Geographics and the providers named' + (C.some(c => c.sg) ? '; Saskatchewan air photos © SGIC, published for use as a background: ask SGIC before selling or handing on copies of them' : '') + '.</p>';
 }
 async function imgFind(k, T, prm) {
   const P = imgFindPlace(prm); if (!P) { toast('Add a well centre or borehole coordinates, or show the place on the map.'); return; }
@@ -13728,19 +13742,21 @@ async function imgFind(k, T, prm) {
   try {
     let C = [], z = z0;
     for (; z >= 15 && !C.length; z--) C = await wbCaptures(lat, lon, z, n => { j.msg = n + ' picture' + (n === 1 ? '' : 's') + ' found so far…'; j.p = Math.min(.9, .1 + n * .04); if (S.gpPanel === k) renderView(true); });
-    z++; j.status = 'done'; j.p = 1; j.t1 = Date.now(); j.res = { ok: true }; j.msg = 'Done';
-    if (!C.length) j.sum = 'Esri has no picture this sharp here. Try Coarser detail.';
+    z++; const E = C.map(c => ({ ...c, id: String(c.r) }));
+    try { const K = await sgicCaptures(lat, lon); C = [...E, ...K].sort((a, b) => String(b.taken || b.rel).localeCompare(String(a.taken || a.rel))); } catch { C = E; j.msgs.push([Date.now(), 'The Saskatchewan photo service could not be reached.']); }
+    j.status = 'done'; j.p = 1; j.t1 = Date.now(); j.res = { ok: true }; j.msg = 'Done';
+    if (!C.length) j.sum = 'No picture this sharp was found here. Try Coarser detail.';
     else { const best = C.reduce((a, c) => (c.res ?? 99) < (a.res ?? 99) ? c : a, C[0]);
-      j.sum = C.length + ' different picture' + (C.length === 1 ? '' : 's') + ' at ' + P.what + ' (' + lat.toFixed(5) + ', ' + lon.toFixed(5) + '), from ' + (C.at(-1).taken || C.at(-1).rel).slice(0, 4) + ' to ' + (C[0].taken || C[0].rel).slice(0, 4) + '. Sharpest: ' + wbRes(best.res) + ', taken ' + (best.taken || '?') + '.' + (z < z0 ? ' Nothing was this sharp at the detail asked, so coarser tiles were compared.' : '');
+      j.sum = C.length + ' different picture' + (C.length === 1 ? '' : 's') + ' at ' + P.what + ' (' + lat.toFixed(5) + ', ' + lon.toFixed(5) + '), from ' + (C.at(-1).taken || C.at(-1).rel).slice(0, 4) + ' to ' + (C[0].taken || C[0].rel).slice(0, 4) + '. Sharpest: ' + wbRes(best.res) + ', taken ' + (best.taken || '?') + '.' + (z < z0 && E.length ? ' Esri had nothing this sharp at the detail asked, so coarser tiles were compared.' : '') + (C.some(c => c.sg) ? ' Includes ' + C.filter(c => c.sg).length + ' Saskatchewan provincial air photo flight' + (C.filter(c => c.sg).length === 1 ? '' : 's') + ' (SGIC).' : '');
       j.chart = imgFindHTML(C, lat, lon, z); WB.last = { C, lat, lon, z, id }; }
   } catch (e) { j.status = 'failed'; j.t1 = Date.now(); j.msg = (e?.message || 'Esri could not be reached.') + ' Check the internet connection.'; }
   renderView(true);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest?.('[data-wbuse]'); if (!b || S.readOnly) return;
-  setSite({ ...(siteOf() || {}), basemap: 'wb', wb: { r: +b.dataset.wbuse, d: b.dataset.wbd, rel: b.dataset.wbrel } });
-  const L = WB.last, j = L && GIS.jobs.get(L.id); if (j) j.chart = imgFindHTML(L.C, L.lat, L.lon, L.z);
-  toast('The basemap now shows the picture taken ' + b.dataset.wbd + '.'); renderView(true);
+  const b = e.target.closest?.('[data-wbuse]'); if (!b || S.readOnly) return; const L = WB.last, c = L?.C.find(x => (x.id || String(x.r)) === b.dataset.wbuse); if (!c) return;
+  setSite({ ...(siteOf() || {}), basemap: 'wb', wb: { id: c.id || String(c.r), ...(c.sg ? { sg: c.sg } : { r: c.r }), d: c.taken || c.rel, rel: c.rel } });
+  const j = GIS.jobs.get(L.id); if (j) j.chart = imgFindHTML(L.C, L.lat, L.lon, L.z);
+  toast('The basemap now shows the ' + (c.sg ? 'Saskatchewan air photo flown in ' : 'picture taken ') + (c.taken || c.rel) + '.'); renderView(true);
 });
 function gisJobsUI() {
   for (const el of document.querySelectorAll('[data-gpjob]')) { const j = [...GIS.jobs.values()].find(x => x.id === el.dataset.gpjob); if (!j) continue;
@@ -14094,7 +14110,7 @@ const GP_TOOLS = {
   terr_profile: { group: 'Terrain', name: 'Profile along the section line', by: 'GRASS GIS r.profile', kind: 'rast', desc: 'The ground (or any layer) along the section line, as a chart with the boreholes on it, and the line on the map.', prm: [['step', 'Sample every (m)', 'auto', 'Blank: the layer\'s cell size.']] },
   terr_cutfill: { group: 'Terrain', name: 'Cut and fill volume', by: 'GRASS GIS r.mapcalc, r.univar', kind: 'rast', desc: 'How much ground lies above (cut) and below (fill) a level or a second surface, in an area or over the whole layer: for an excavation to a base level, or between ground before and after.', prm: [['level', 'Level (m)', 'mean', 'The base to cut to and fill up to, when not against a second layer.']] },
   terr_drain: { group: 'Terrain', name: 'Surface drainage (where runoff and spills go)', by: 'GRASS GIS r.watershed', kind: 'rast', desc: 'Flow directions and how much ground drains through each place, from an elevation layer; the drainage lines where enough area drains. For where a surface spill or runoff would run.', prm: [['threshold', 'Lines where at least (cells) drain', 'auto', 'Smaller: more, finer drainage lines.']] },
-  img_find: { group: 'Imagery', name: 'Find satellite imagery', by: 'Esri World Imagery Wayback', kind: 'imgfind', noGis: true, desc: 'Every dated satellite or aerial picture Esri has published for your site since 2014, newest first, with the date it was taken, its resolution and where it came from. Any of them can be the basemap, to see the site as it was. The place is sent to Esri.', prm: [['at', 'Look at', 'site', '', ['site', 'view'], { site: 'The well centre, or the middle of the boreholes', view: 'The middle of the map in view' }], ['detail', 'Detail', '18', '', ['19', '18', '17'], { 19: 'Finest (30 cm tiles): pictures sharp enough for a lease', 18: 'Fine (60 cm tiles)', 17: 'Coarser (1.2 m tiles): finds older and wider pictures' }]] },
+  img_find: { group: 'Imagery', name: 'Find satellite imagery', by: 'Esri World Imagery Wayback; Saskatchewan SGIC air photos', kind: 'imgfind', noGis: true, desc: 'Every dated satellite or aerial picture Esri has published for your site since 2014 and, in Saskatchewan, every provincial air photo flight (FlySask, SGIC), newest first, with when it was taken, its resolution and where it came from. Any of them can be the basemap, to see the site as it was. The place is sent to Esri and to the Government of Saskatchewan.', prm: [['at', 'Look at', 'site', '', ['site', 'view'], { site: 'The well centre, or the middle of the boreholes', view: 'The middle of the map in view' }], ['detail', 'Detail', '18', '', ['19', '18', '17'], { 19: 'Finest (30 cm tiles): pictures sharp enough for a lease', 18: 'Fine (60 cm tiles)', 17: 'Coarser (1.2 m tiles): finds older and wider pictures' }]] },
   can_lidar: { group: 'Canadian open data', name: 'Lidar elevation (bare ground)', by: 'Natural Resources Canada, HRDEM and MRDEM', kind: 'rast', desc: 'The national lidar mosaic over your site, as an elevation layer the water and terrain tools can use. Where there is no lidar, the 30 m national model, which is too coarse for a site.', prm: [['kind', 'Surface', 'dtm', '', ['dtm', 'dsm'], { dtm: 'Bare ground', dsm: 'With trees and buildings' }], ['area', 'Area', 'bh', '', ['bh', 'view'], { bh: 'Around the boreholes', view: 'The map in view' }], ['margin', 'Margin (m)', 250, 'Around the outer boreholes.'], ['cell', 'Cell size (m)', 'auto', 'Blank: 1 m, or coarser for a large area.']] },
   can_wetland: { group: 'Canadian open data', name: 'Canadian Wetland Inventory', by: 'Natural Resources Canada, version 3A', kind: 'rast', desc: 'Mapped bogs, fens, swamps, marshes and water, 10 m, from satellite. To set beside Wetland screening and your own fieldwork.', prm: [['area', 'Area', 'bh', '', ['bh', 'view'], { bh: 'Around the boreholes', view: 'The map in view' }], ['margin', 'Margin (m)', 1000, 'Around the outer boreholes.']] },
   can_water: { group: 'Canadian open data', name: 'Surface water seen by satellite, 1984–2023', by: 'Natural Resources Canada', kind: 'rast', desc: 'How often water was seen at each place in Landsat pictures, 30 m, as published. Shows ponding that comes and goes.', prm: [['area', 'Area', 'bh', '', ['bh', 'view'], { bh: 'Around the boreholes', view: 'The map in view' }], ['margin', 'Margin (m)', 1000, 'Around the outer boreholes.']] },
