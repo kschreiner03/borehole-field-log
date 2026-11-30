@@ -2133,14 +2133,19 @@ function parseLayerText(text, prev) {
   if (o.top != null && !(o.bottom > o.top)) o.error = `The bottom (${fx(o.bottom)}) must be below the top (${fu(o.top)}).`;
   const tag = /\s*\((FILL|LACUSTRINE|ALLUVIUM|TILL|GLACIOFLUVIAL|AEOLIAN)\)\s*$/i.exec(t); if (tag) { o.origin = Object.keys(ORIGIN_TAG).find(k => ORIGIN_TAG[k] === tag[1].toUpperCase()); t = t.slice(0, tag.index); }
   const hz = /^((?:II|III|IV)?[A-Za-z][a-z]{0,4}\d?)\s+horizon:?\s*/.exec(t); if (hz) { o.hz = hz[1]; t = t.slice(hz[0].length); }
+  let cssc = '';   // a CSSC class by its code: "SiCL, moist", "SILTY CLAY LOAM (SiCL)", or "(SiCL, CL)" with a group symbol
+  for (const m of t.matchAll(/\(\s*([A-Za-z]{1,4})\s*(?:[,;]\s*([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)\s*)?\)/g)) { const n = csscCode(m[1]); if (n) { cssc = n; t = t.replace(m[0], m[2] ? `(${m[2]})` : ''); break; } }
   const parts = t.split(/[,;]/).map(x => x.trim()).filter(Boolean); let head = parts.shift() || '';
+  if (!cssc) { const w = /^([A-Za-z]{1,4})(?=[\s:]|$)/.exec(head)?.[1], n = csscCode(w); if (n) { cssc = n; head = head.slice(w.length).trim(); } }
+  if (cssc) head = head.replace(new RegExp(`^\\s*${cssc}\\b`, 'i'), '').trim();
   // the soil: a group symbol in brackets ("SAND (SP)"), else as the head's first word ("SP sand"), else the longest soil name in the head that means one symbol
   const isCode = x => SOILS[x.toUpperCase()] && x.length <= 5;
   let code = /\(([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)\)/.exec(head)?.[1], first = /^([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)(?=[\s:]|$)/.exec(head)?.[1];
   if (code && isCode(code)) head = head.replace(`(${code})`, ''); else if (first && isCode(first) && (first === first.toUpperCase() || head.trim().split(' ').length <= 3)) { code = first; head = head.slice(first.length); } else code = null;
   if (code) o.uscs = code.toUpperCase();
-  const tex = ltTexture(head, prev);
-  if (tex) { o.texture = tex; if (!o.uscs) { const inf = ltInfer(tex.slice(tex.indexOf('|') + 1).replace(/\s*\(.*$/, ''), t); if (inf) { o.uscs = inf.code; o.inferred = true; } } head = ''; }
+  const tex = cssc ? '' : ltTexture(head, prev);
+  if (cssc) o.texture = 'cssc|' + cssc;
+  else if (tex) { o.texture = tex; if (!o.uscs && !/^(cssc|usda)\|/.test(tex)) { const inf = ltInfer(tex.slice(tex.indexOf('|') + 1).replace(/\s*\(.*$/, ''), t); if (inf) { o.uscs = inf.code; o.inferred = true; } } head = ''; }
   else if (!code) { const hits = Object.entries(SOILS).filter(([, v]) => v.p && new RegExp(`\\b${v.p.replace(/[,]/g, '\\,')}\\b`, 'i').test(head)), long = Math.max(0, ...hits.map(([, v]) => v.p.length)), top = hits.filter(([, v]) => v.p.length === long);
     if (top.length === 1) o.uscs = top[0][0];
     else { const inf = ltInfer(head, t); if (inf) { o.uscs = inf.code; o.inferred = true; head = inf.rest; mods.push(...inf.mods); } } }
@@ -2191,7 +2196,7 @@ function layerApplyText(b, l, text, o = {}) {
   b.layers.sort((a, c) => (a.top ?? 0) - (c.top ?? 0)); logChange(b, 'Soil layers'); store.save(b); return '';
 }
 const ltApply = layerApplyText;
-function ltRead(text, l) { const q = parseLayerText(text, l); if (q.error) return q.error; return [q.top != null ? `${fx(q.top)}–${fu(q.bottom)}` : '', q.depthOnly ? 'depths only; the description stays' : '', q.uscs && q.uscs + (q.inferred ? ' (from the words)' : ''), q.mods, q.consistency, q.moisture, q.colour, q.origin && ORIGINS[q.origin], q.other && `other: ${q.other}`].filter(Boolean).join(' · ') || 'Nothing recognised yet'; }
+function ltRead(text, l) { const q = parseLayerText(text, l); if (q.error) return q.error; return [q.top != null ? `${fx(q.top)}–${fu(q.bottom)}` : '', q.depthOnly ? 'depths only; the description stays' : '', q.texture && (q.texture.startsWith('cssc|') ? 'CSSC ' + csscOptLabel(q.texture.slice(5)) : q.texture.split('|')[1]), q.uscs && q.uscs + (q.inferred ? ' (from the words)' : ''), q.mods, q.consistency, q.moisture, q.colour, q.origin && ORIGINS[q.origin], q.other && `other: ${q.other}`].filter(Boolean).join(' · ') || 'Nothing recognised yet'; }
 /* the panel stays on the layer it edited, wherever the layer sorted to */
 function ltShow(b, l) { S.lstep = null; if (S.drawer?.kind === 'layer') { S.drawer.i = S.layer = b.layers.indexOf(l); renderDrawer(); } else if ($('#ldetail')) { S.layer = b.layers.indexOf(l); refreshLayerEditor(b); } redrawLog(); }
 /* typing straight onto the log: a text box over the layer's description; Enter applies, Escape leaves it */
@@ -2273,7 +2278,8 @@ function recomputeWater(w, b) { w.depth = w.measured == null ? null : w.ref === 
 function composeDesc(l) {
   const s = soilOf(l.uscs), code = (l.uscs || '').toUpperCase();
   const tx = texOf(l), tl = textureLabel(tx);
-  const head0 = tl ? (s && !s.nonUscs ? `${tl} (${code})` : tl) : s ? (s.nonUscs ? s.p : `${s.p} (${code})`) : '';
+  const tags = [tx?.sys === 'cssc' && CSSC_ABBR[tx.name], s && !s.nonUscs && code].filter(Boolean);
+  const head0 = tl ? (tags.length ? `${tl} (${tags.join(', ')})` : tl) : s ? (s.nonUscs ? s.p : `${s.p} (${code})`) : '';
   const head = l.hz ? `${l.hz.trim()} horizon${head0 ? ': ' + head0 : ''}` : head0;
   const parts = [l.mods || (tx ? '' : s?.imp), ...(l.pg ? [l.pg] : [tx ? '' : s?.grad, s?.plast && s.p !== 'PEAT' ? `${s.plast} plastic` : '']), (l.consistency || '').toLowerCase(), (l.moisture || '').toLowerCase(), l.colour, l.other].filter(Boolean);
   const tag = ORIGIN_TAG[l.origin] && !(l.origin === 'fill' && code === 'FILL') ? ` (${ORIGIN_TAG[l.origin]})` : '';
@@ -4347,8 +4353,18 @@ const SYMBOL_SETS = {
     ML: ['bssilt'], MI: ['bssilt'], MH: ['bssilt'], 'CL-ML': ['bsclay', 'bssilt'], CL: ['bsclay'], CI: ['bsclay'], CH: ['bsclay'], OL: ['bsclay', 'organic'], OH: ['bsclay', 'organic'], PT: ['peat'],
     TOP: ['topsoil'], FILL: ['bsmade'], CLST: ['rock', 'bsclay'], SLST: ['rock', 'bssilt'], SDST: ['rock', 'sp'], SH: ['rock', 'clayd'], COAL: [], WR: ['wrock'], ROCK: ['rock'] } },
 };
+/* CSSC texture classes and their field abbreviations, with the sand-size subclasses (coarse, fine, very fine) */
+const CSSC_TEX = [['Coarse sand', 'CoS'], ['Sand', 'S'], ['Fine sand', 'FS'], ['Very fine sand', 'VFS'], ['Loamy coarse sand', 'LCoS'], ['Loamy sand', 'LS'], ['Loamy fine sand', 'LFS'], ['Loamy very fine sand', 'LVFS'],
+  ['Coarse sandy loam', 'CoSL'], ['Sandy loam', 'SL'], ['Fine sandy loam', 'FSL'], ['Very fine sandy loam', 'VFSL'], ['Loam', 'L'], ['Silt loam', 'SiL'], ['Silt', 'Si'], ['Sandy clay loam', 'SCL'],
+  ['Clay loam', 'CL'], ['Silty clay loam', 'SiCL'], ['Sandy clay', 'SC'], ['Silty clay', 'SiC'], ['Clay', 'C'], ['Heavy clay', 'HC']];
+const CSSC_ABBR = Object.fromEntries(CSSC_TEX);
+/* the main class of a sand-size subclass (Fine sandy loam → Sandy loam), for its pattern and soil kinds */
+const csscBase = n => /^loamy .*sand$/i.test(n) ? 'Loamy sand' : /^(coarse|fine|very fine) sandy loam$/i.test(n) ? 'Sandy loam' : /^(coarse|fine|very fine) sand$/i.test(n) ? 'Sand' : n;
+/* a CSSC class from its abbreviation as typed (SiCL, sicl, LFS). CL and SC stay USCS group symbols. */
+const csscCode = w => { if (!w || SOILS[w.toUpperCase()]) return ''; const e = CSSC_TEX.find(([, a]) => a === w) || (w.length > 1 ? CSSC_TEX.find(([, a]) => a.toLowerCase() === w.toLowerCase()) : null); return e ? e[0] : ''; };
+const csscOptLabel = n => CSSC_ABBR[n] ? `${CSSC_ABBR[n]} – ${n}` : n;
 const TEXTURES = {
-  cssc: { name: 'CSSC – Canadian System of Soil Classification texture classes', list: ['Sand', 'Loamy sand', 'Sandy loam', 'Loam', 'Silt loam', 'Silt', 'Sandy clay loam', 'Clay loam', 'Silty clay loam', 'Sandy clay', 'Silty clay', 'Clay', 'Heavy clay'] },
+  cssc: { name: 'CSSC – Canadian System of Soil Classification texture classes', list: CSSC_TEX.map(x => x[0]) },
   usda: { name: 'USDA texture classes', list: ['Sand', 'Loamy sand', 'Sandy loam', 'Loam', 'Silt loam', 'Silt', 'Sandy clay loam', 'Clay loam', 'Silty clay loam', 'Sandy clay', 'Silty clay', 'Clay'] },
   astm: { name: 'ASTM D2487 group names', list: ['Well-graded gravel', 'Well-graded gravel with sand', 'Poorly graded gravel', 'Poorly graded gravel with sand', 'Well-graded gravel with silt', 'Poorly graded gravel with silt', 'Well-graded gravel with clay', 'Poorly graded gravel with clay', 'Silty gravel', 'Silty gravel with sand', 'Clayey gravel', 'Clayey gravel with sand', 'Silty, clayey gravel',
     'Well-graded sand', 'Well-graded sand with gravel', 'Poorly graded sand', 'Poorly graded sand with gravel', 'Well-graded sand with silt', 'Poorly graded sand with silt', 'Well-graded sand with clay', 'Poorly graded sand with clay', 'Silty sand', 'Silty sand with gravel', 'Clayey sand', 'Clayey sand with gravel', 'Silty, clayey sand',
@@ -4364,7 +4380,7 @@ const texOf = l => { if (!l?.texture) return null; const [sys, ...rest] = l.text
 function textureKinds(t) {
   if (!t) return null;
   if (t.sys === 'aashto') { const m = { 'A-1-a': ['gravel', 'sand'], 'A-1-b': ['gravel', 'sand'], 'A-2-4': ['sand', 'silt'], 'A-2-5': ['sand', 'silt'], 'A-2-6': ['sand', 'clay'], 'A-2-7': ['sand', 'clay'], 'A-3': ['sand'], 'A-4': ['silt'], 'A-5': ['silt'], 'A-6': ['clay'], 'A-7-5': ['clay'], 'A-7-6': ['clay'] }; return m[t.name] || null; }
-  if (t.sys === 'usda' || t.sys === 'cssc') return { 'Sand': ['sand'], 'Loamy sand': ['sand', 'silt'], 'Sandy loam': ['sand', 'silt'], 'Loam': ['silt', 'sand', 'clay'], 'Silt loam': ['silt', 'sand'], 'Silt': ['silt'], 'Sandy clay loam': ['clay', 'sand'], 'Clay loam': ['clay', 'silt', 'sand'], 'Silty clay loam': ['clay', 'silt'], 'Sandy clay': ['clay', 'sand'], 'Silty clay': ['clay', 'silt'], 'Clay': ['clay'], 'Heavy clay': ['clay'] }[t.name] || null;
+  if (t.sys === 'usda' || t.sys === 'cssc') return { 'Sand': ['sand'], 'Loamy sand': ['sand', 'silt'], 'Sandy loam': ['sand', 'silt'], 'Loam': ['silt', 'sand', 'clay'], 'Silt loam': ['silt', 'sand'], 'Silt': ['silt'], 'Sandy clay loam': ['clay', 'sand'], 'Clay loam': ['clay', 'silt', 'sand'], 'Silty clay loam': ['clay', 'silt'], 'Sandy clay': ['clay', 'sand'], 'Silty clay': ['clay', 'silt'], 'Clay': ['clay'], 'Heavy clay': ['clay'] }[csscBase(t.name)] || null;
   const n = t.name.toLowerCase();
   const and = /^(clay|silt|sand|gravel) and (clay|silt|sand|gravel)$/.exec(n); if (and) return [and[1], and[2]];
   if (/made ground|^fill/.test(n)) return ['fill'];
@@ -4487,7 +4503,7 @@ function soilKeyLabel(code, origin) { const s = soilOf(code), og = origin && ORI
   return code + ' – ' + (s.imp ? s.imp + ' ' : '') + s.p + (s.grad ? ', ' + s.grad : '') + (s.plast ? ', ' + s.plast + ' plasticity' : '') + og; }
 function soilRects(x, y, w, h, code, origin, texture) {
   const tx = texture ? (typeof texture === 'string' ? texOf({ texture }) : texture) : null;
-  const s = soilOf(code), set = symbolSet(), tk = textureKinds(tx), tpats = (tx?.sys === 'cssc' || tx?.sys === 'usda') && set.textures?.[tx.name];
+  const s = soilOf(code), set = symbolSet(), tk = textureKinds(tx), tpats = (tx?.sys === 'cssc' || tx?.sys === 'usda') && set.textures?.[csscBase(tx.name)];
   if (tk && !s) {
     const bw = bwLogs(), pre = bw ? 'k' : 'p', fill = bw ? '#ffffff' : `var(--${KIND_FILL[tk[0]] || 'panel-2'})`;
     let pats = tpats ? [...tpats] : tk.map(k => set.kinds?.[k] || (k === 'organic' ? 'organic' : null)).filter(Boolean);
@@ -5248,7 +5264,7 @@ function layerDetail(b) {
     ['other', 'Other features', myButtons('other', OTHER_CHIPS), false, true, () => l.other],
     ['origin', 'Origin', myButtons('origin', oKeys).filter(k => ORIGINS[k]), true, false, () => ORIGINS[l.origin] || ''],
   ];
-  const need = ['uscs', ...(states.length ? ['consistency'] : []), 'moisture', 'colour'], filled = k => k === 'pg' ? !!(l.pg || l.uscs) : !!String(l[k] || '').trim();
+  const need = ['uscs', ...(states.length ? ['consistency'] : []), 'moisture', 'colour'], filled = k => k === 'pg' ? !!(l.pg || l.uscs) : k === 'uscs' ? !!(l.uscs || l.texture) : !!String(l[k] || '').trim();
   const pin = S.lstep?.id === l.id ? S.lstep.k : null, openK = pin ?? need.find(k => !filled(k)) ?? null, use = btnUse();
   const short = (k, all, terms) => { const on = all.filter(t => terms.includes(t.toLowerCase())), rank = all.filter(t => !on.includes(t)).map((t, n) => [t, -(use[k]?.[t] || 0), n]).sort((a, c) => a[1] - c[1] || a[2] - c[2]).map(x => x[0]); return [...on, ...rank].slice(0, Math.max(k === 'uscs' ? 12 : 8, on.length)); };
   const stepHTML = ([k, label, all, single, typed, val, full], n) => {
@@ -5261,7 +5277,8 @@ function layerDetail(b) {
     if (k === 'uscs') {   // a dropdown of every symbol; the person's own list, or the ones they use most, first
       const mine = myBtnAll().uscs?.length ? myBtnAll().uscs.filter(c => SOILS[c]) : Object.entries(use.uscs || {}).sort((a, c) => c[1] - a[1]).map(x => x[0]).filter(c => SOILS[c]).slice(0, 6);
       const top = mine.length ? `<optgroup label="${myBtnAll().uscs?.length ? 'Your list' : 'Most used'}" data-mine="1">${mine.map(c => `<option value="${c}">${esc(symLabel(c, SOILS[c]))}</option>`).join('')}</optgroup>` : '';
-      return `<div class="qd-row lstep" data-step="uscs">${head}<div class="lstep-b"><select ${at('uscs')} ${dis} aria-label="Soil type" style="max-width:420px">${soilOpts(l.uscs).replace('<option value="">—</option>', `<option value="">Choose the soil type…</option>${top}`)}</select></div></div>`;
+      const cs = `<optgroup label="CSSC texture classes">${CSSC_TEX.map(([n]) => `<option value="cssc|${n}" ${!l.uscs && l.texture === 'cssc|' + n ? 'selected' : ''}>${esc(csscOptLabel(n))}</option>`).join('')}</optgroup>`;
+      return `<div class="qd-row lstep" data-step="uscs">${head}<div class="lstep-b"><select ${at('uscs')} ${dis} aria-label="Soil type" style="max-width:420px">${soilOpts(l.uscs).replace('<option value="">—</option>', `<option value="">Choose the soil type…</option>${top}`)}${cs}</select></div></div>`;
     }
     const btns = k === 'consistency' && !states.length ? '<span class="note">Pick a soil first.</span>' : (single ? qp(k, list, k === 'origin' ? ORIGINS : null) : multi(k, list)) + extra;
     const tail = [showBox ? box(k, k === 'pg' && pgDefault(l) ? `from the symbol: ${pgDefault(l)}` : 'type, e.g. ' + ({ mods: 'trace mica', pg: 'well graded', colour: 'mottled orange-brown', other: 'trace coal' }[k] || '')) + (fresh ? save(k) : '') : '', k === 'consistency' && ed ? '<button class="btn link" data-act="suggest" title="Use the SPT N, pocket penetrometer or vane results inside this layer">Suggest from tests</button>' : '', k === 'origin' && ed ? '<button class="btn link" data-act="buttons">Your buttons…</button>' : ''].filter(Boolean).join('');
@@ -5280,7 +5297,7 @@ function layerDetail(b) {
     <div class="fields">
       ${fld('Horizon (CSSC)', `<input type="text" list="hz-list" ${at('hz')} value="${esc(l.hz || '')}" placeholder="e.g. Ah, Bm, Ck" ${dis}><datalist id="hz-list">${Object.entries(HORIZONS).map(([k, v]) => `<option value="${k}" label="${esc(v)}">`).join('')}</datalist>`)}
       ${fld('Horizon meaning', `<div class="out" id="ld-hz-out" style="padding-top:6px">${esc(hzMeaning(l.hz) || '—')}</div>`)}
-      ${fld('Texture / soil name', `<select ${at('texture')} ${dis}><option value="">—</option>${Object.entries(TEXTURES).map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.map(n => `<option value="${k}|${esc(n)}" ${l.texture === k + '|' + n ? 'selected' : ''}>${esc(k === 'aashto' ? `${n} – ${v.desc[n]}` : n)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'wide')}
+      ${fld('Texture / soil name', `<select ${at('texture')} ${dis}><option value="">—</option>${Object.entries(TEXTURES).map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.map(n => `<option value="${k}|${esc(n)}" ${l.texture === k + '|' + n ? 'selected' : ''}>${esc(k === 'aashto' ? `${n} – ${v.desc[n]}` : k === 'cssc' ? csscOptLabel(n) : n)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'wide')}
       ${fld('Cross-section unit', `<input type="text" list="units-list" ${at('unit')} value="${esc(l.unit || '')}" placeholder="${esc(defaultUnit(l))}" ${dis}><datalist id="units-list">${[...new Set(sortedList().flatMap(x => x.layers.map(defaultUnit)))].map(u => `<option value="${esc(u)}">`).join('')}</datalist>`, 'wide')}
       ${i > 0 ? `<div class="fld wide"><label style="display:flex;align-items:center;gap:6px" title="Logged as a change within the layer above: a dashed boundary and a note with only what changed, e.g. – grey, wet"><input type="checkbox" ${at('sub')} ${l.sub ? 'checked' : ''} ${dis}><span style="white-space:nowrap">Part of the unit above</span></label></div>` : ''}
       ${i > 0 && l.sub ? `<div class="fld wide"><label for="ld-note">Note on the log</label><input type="text" ${at('note')} value="${esc(l.note || '')}" placeholder="${esc(changeNote(l, b.layers[i - 1]))}  (blank: what changed)" ${dis}></div>` : ''}
@@ -5361,6 +5378,7 @@ function onField(e) {
       const next = b.layers[+t.dataset.i + 1], old = row.bottom;
       if (next && (next.top == null || Math.abs(next.top - (old ?? -1)) < 1e-6)) next.top = v;
     }
+    if (sec === 'layers' && k === 'uscs' && String(v).startsWith('cssc|')) { row.texture = v; v = ''; }   // a CSSC class from the Soil list: the texture, no group symbol
     row[k] = v;
     if (sec === 'layers' && k === 'texture') {
       const tx = texOf(row);
@@ -7824,7 +7842,7 @@ function parseWorkbook(wb, fileUnit) {
         const raw = val(row, 'uscs').toUpperCase().replace(/[^A-Z-]/g, '');
         const code = SOILS[raw] ? raw : LEGACY_SYM[raw] || Object.keys(SOILS).filter(k => raw.startsWith(k)).sort((a, c) => c.length - a.length)[0] || (/TOPSOIL/.test(raw) ? 'TOP' : /FILL/.test(raw) ? 'FILL' : '');
         const og = val(row, 'origin').toLowerCase();
-        const tn = val(row, 'texture').toLowerCase(), tsys = tn && ['cssc', 'astm', 'cfem', 'bs', 'aashto'].find(k => TEXTURES[k].list.some(x => x.toLowerCase() === tn));
+        const tc = csscCode(val(row, 'texture').trim()), tn = (tc || val(row, 'texture')).toLowerCase(), tsys = tn && ['cssc', 'astm', 'cfem', 'bs', 'aashto'].find(k => TEXTURES[k].list.some(x => x.toLowerCase() === tn) && (!tc || k === 'cssc'));
         bh.layers.push({ id: uid('l'), top, bottom, hz: val(row, 'hz'), texture: tsys ? `${tsys}|${TEXTURES[tsys].list.find(x => x.toLowerCase() === tn)}` : '', uscs: code, mods: val(row, 'mods'), colour: val(row, 'colour').toLowerCase(), other: val(row, 'other') || (code ? '' : val(row, 'uscs')),
           origin: Object.keys(ORIGINS).find(k => k && (og.includes(k) || og.includes(ORIGINS[k].toLowerCase()))) || '',
           moisture: matchList(val(row, 'moisture'), [MOISTURE]), consistency: matchList(val(row, 'consistency'), [stateList(code), COHESIVE, GRANULAR, WEATHERING]),
