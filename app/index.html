@@ -2940,6 +2940,7 @@ function mapBaseHTML() {
     : S.apple.off ? 'Apple Maps refused the key, so Esri imagery is shown. Check it below.'
     : `Apple Maps close in (key ${esc(S.apple.who.keyId)}), Esri only further out, or when Apple cannot be reached. PDFs use the same pictures. Apple requires its logo to stay on its pictures: it is one small mark in the corner.`;
   return `${crow('Basemap', `<select id="basemap" ${S.readOnly ? 'disabled' : ''}>${Object.entries(BASEMAPS).filter(([, d]) => d).map(([v, [t]]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`, 'basemap')}
+    <label class="check" title="Sharpening and a contrast stretch chosen from the pictures in view. Brings out what was photographed; adds nothing."><input type="checkbox" id="bm-enh" ${enhOn() ? 'checked' : ''} ${S.readOnly ? 'disabled' : ''}> Enhance imagery (automatic sharpen and contrast)</label>
     <p class="note">${note} UTM Zone ${z}${zFixed ? ', from the boreholes' : ''}.</p>${k === 'apple' && window.desktop?.appleMaps && !S.readOnly ? `<button class="btn" data-act="apple-setup">${S.apple.who ? 'Apple Maps key…' : 'Set up Apple Maps…'}</button>` : ''}
     <h4>Coordinate system</h4>${crow('Project', `<span class="crs-f"><b>EPSG:${projEpsg()}</b> <span class="note">${esc(crsName('EPSG:' + projEpsg()) || (siteOf()?.epsg ? '' : 'from the boreholes'))}</span><span class="crs-b"><button class="btn" data-act="crs-project" ${S.readOnly ? 'disabled' : ''}>Change…</button>${siteOf()?.epsg ? '<button class="btn link" data-act="crs-project-auto">From the boreholes</button>' : ''}</span></span>`)}
     ${crow('Heights', `<select data-vdatum ${S.readOnly ? 'disabled' : ''}>${[['', 'Not stated'], ['CGVD2013', 'CGVD2013 (geodetic, current)'], ['CGVD28', 'CGVD28 (older surveys)'], ['local', 'Local or assumed datum']].map(([v, l]) => `<option value="${v}" ${(siteOf()?.vdatum || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -4053,7 +4054,7 @@ function liveIssues(b) {
       if (l.top > prev.bottom + 1e-3) add('layers', l.id, 'top', `Gap above this layer, from ${fd(prev.bottom)} to ${fd(l.top)}.`);
       else if (l.top < prev.bottom - 1e-3) add('layers', l.id, 'top', `Overlaps the layer above, which ends at ${fd(prev.bottom)}.`);
     }
-    if (!l.uscs) add('layers', l.id, 'uscs', 'No soil type.'); else if (!soilOf(l.uscs)) add('layers', l.id, 'uscs', `“${l.uscs}” is not a soil type in the symbol list.`);
+    if (!l.uscs && !texOf(l)) add('layers', l.id, 'uscs', 'No soil type.'); else if (l.uscs && !soilOf(l.uscs)) add('layers', l.id, 'uscs', `“${l.uscs}” is not a soil type in the symbol list.`);   // a CSSC texture (or a name from another system) is a soil type too
     if (l.consistency && l.uscs && soilOf(l.uscs) && !stateList(l.uscs).includes(l.consistency)) add('layers', l.id, 'consistency', `“${l.consistency}” doesn’t describe ${soilOf(l.uscs).group === 'coarse' ? 'a granular soil' : soilOf(l.uscs).group === 'rock' ? 'rock' : 'a cohesive soil'}.`);
   });
   const seen = new Map();
@@ -5507,7 +5508,7 @@ function checkLog(b) {
   if (b.elevation == null) out.push('Ground elevation is missing, so elevations and the cross-section cannot be drawn.');
   if (b.easting == null || b.northing == null) out.push('Coordinates are missing.');
   b.layers.forEach((l, i) => {
-    if (!l.uscs) out.push(`Layer ${i + 1} has no soil type.`);
+    if (!l.uscs && !texOf(l)) out.push(`Layer ${i + 1} has no soil type.`);
     if (l.top == null || l.bottom == null) out.push(`Layer ${i + 1} is missing a depth.`);
     if (soilOf(l.uscs)?.group !== 'other' && soilOf(l.uscs) && !l.consistency) out.push(`Layer ${i + 1} has no ${stateLabel(l.uscs).toLowerCase()}.`);
     if (!l.moisture && soilOf(l.uscs)?.group !== 'rock') out.push(`Layer ${i + 1} has no moisture.`);
@@ -12401,7 +12402,8 @@ function basePaint() {
   if (cv.bg && S.lyr.base !== false) { g.fillStyle = cv.bg; g.fillRect(0, 0, pw, ph); }
   const A = BM.at; if (cv.miss && A && A.key === key) { const s = sc / A.sc; g.drawImage(BM.snap, (W / 2 + (A.cx - cx) * sc - A.W / 2 * s) * k, (H / 2 - (A.cy - cy) * sc - A.H / 2 * s) * k, A.W * s * k, A.H * s * k); }
   for (const q of cv.items) { g.globalAlpha = q.op; if (q.clip) { g.save(); g.setTransform(k, 0, 0, k, 0, 0); g.beginPath(); q.clip.forEach((p, n) => g[n ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.clip(); } const m = q.m; g.setTransform(k * m[0], k * m[1], k * m[2], k * m[3], k * m[4], k * m[5]); const w = q.b.width / q.q, h = q.b.height / q.q; g.drawImage(q.b, q.x * w, q.y * h, w, h, 0, 0, q.w, q.h); if (q.clip) g.restore(); }
-  g.globalAlpha = 1; BM.cr.textContent = cv.attr.filter(Boolean).join(' · ').slice(0, 260);
+  g.globalAlpha = 1; BM.cr.textContent = cv.attr.filter(Boolean).join(' · ').slice(0, 260) + (enhOn() ? ' · Enhanced' : '');
+  enhApply(); if (enhOn() && !cv.miss) { clearTimeout(BM.et); BM.et = setTimeout(enhMeasure, 250); }
   if (!cv.miss && ask && !(BM.at && BM.at.key === key && BM.at.cx === cx && BM.at.cy === cy && BM.at.sc === sc && BM.at.W === W && BM.at.H === H && BM.at.n === cv.items.length)) { const s = BM.snap ||= document.createElement('canvas'); if (s.width !== pw || s.height !== ph) { s.width = pw; s.height = ph; } const x = s.getContext('2d'); x.clearRect(0, 0, pw, ph); x.drawImage(c, 0, 0); BM.at = { cx, cy, sc, W, H, key, n: cv.items.length }; }
 }
 function fetchTile(u) {
@@ -12471,8 +12473,39 @@ async function appleSave() {
 }
 async function appleClear() { await window.desktop.appleMaps.setup(null); S.apple = { who: null, pics: new Map(), off: false, fail: 0 }; closeOverlay(); renderView(true); toast('Apple Maps key removed.'); }
 const basemapIdle = () => new Promise(res => { const t0 = Date.now(), tick = () => (!S.tilePend.size || Date.now() - t0 > 10000) ? res() : setTimeout(tick, 120); tick(); });
+/* Enhance imagery: sharpening and a contrast stretch over the whole basemap at once (no seams between pictures). The stretch is chosen
+   from the pictures in view: the darkest and brightest 1 % set the range, softened so colours stay natural. Nothing is added that
+   was not photographed. On screen it is a filter on the canvas; on printed maps the same filter wraps the pictures. */
+const enhOn = () => !!siteOf()?.enh;
+BM.lev = { m: 1, b: 0 };
+function enhFilter(id) {
+  const { m, b } = BM.lev, a = .45, k = [0, -a, 0, -a, 1 + 4 * a, -a, 0, -a, 0].map(v => +v.toFixed(3)).join(' '), f = n => `<feFunc${n} type="linear" slope="${m.toFixed(3)}" intercept="${b.toFixed(3)}"/>`;
+  return `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feComponentTransfer>${f('R')}${f('G')}${f('B')}</feComponentTransfer><feConvolveMatrix order="3" kernelMatrix="${k}" edgeMode="duplicate" preserveAlpha="true"/></filter>`;
+}
+function enhApply() {   // the screen canvas
+  const c = BM.c; if (!c) return; let d = document.getElementById('bm-enh-defs');
+  if (!enhOn()) { if (c.style.filter) c.style.filter = ''; return; }
+  if (!d) { d = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.id = 'bm-enh-defs'; d.setAttribute('width', '0'); d.setAttribute('height', '0'); d.style.position = 'absolute'; d.setAttribute('aria-hidden', 'true'); document.body.append(d); }
+  const html = enhFilter('bm-enh'); if (d.innerHTML !== html) d.innerHTML = html; if (c.style.filter !== 'url("#bm-enh")') c.style.filter = 'url(#bm-enh)';
+}
+function enhMeasure() {   // the contrast stretch from what is in view
+  const c = BM.c; if (!c || !enhOn() || !c.width) return;
+  try {
+    const t = enhMeasure.cv ||= document.createElement('canvas'); t.width = 160; t.height = Math.max(1, Math.round(160 * c.height / c.width)); const x = t.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, t.width, t.height); x.drawImage(c, 0, 0, t.width, t.height);
+    const p = x.getImageData(0, 0, t.width, t.height).data, h = new Uint32Array(256); let n = 0;
+    for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 200) { h[Math.round(.299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2])]++; n++; }
+    if (n < 500) return; let lo = 0, hi = 255, acc = 0; for (; lo < 255 && (acc += h[lo]) < n * .01; lo++); acc = 0; for (; hi > 0 && (acc += h[hi]) < n * .01; hi--);
+    if (hi - lo < 20) return; const full = 255 / (hi - lo), m = Math.min(1.6, 1 + (full - 1) * .7);   // 70 % of a full stretch, at most 1.6×
+    const mid = (lo + hi) / 2 / 255, mid2 = mid + (.5 - mid) * .5; BM.lev = { m, b: mid2 - m * mid };   // the middle of the range moves half way to mid-grey
+    enhApply();
+  } catch {}
+}
 function basemapSVG(W, H, cx, cy, sc, op = 1, cv) {
   if (S.lyr.base === false) return '';
+  if (!cv && enhOn()) { const id = 'bmEnh' + Math.random().toString(36).slice(2, 8), inner = basemapSVG0(W, H, cx, cy, sc, op); return inner ? `<defs>${enhFilter(id)}</defs><g filter="url(#${id})">${inner}</g>` : ''; }
+  return basemapSVG0(W, H, cx, cy, sc, op, cv);
+}
+function basemapSVG0(W, H, cx, cy, sc, op = 1, cv) {
   const key = basemapKey(); if (key !== 'apple') return tilesSVG(key, W, H, cx, cy, sc, op, cv);
   return appleSVG(W, H, cx, cy, sc, op, cv) ?? tilesSVG('imagery', W, H, cx, cy, sc, op, cv);   // one or the other, never both
 }
@@ -18775,6 +18808,7 @@ document.addEventListener('change', e => {
     b.events.sort((a, c) => (a.depth ?? -1) - (c.depth ?? -1)); (S.dsel ||= {}).events = b.events.indexOf(ev); if (S.drawer?.kind === 'obs') S.drawer.i = b.events.indexOf(ev); logChange(b, 'Drilling notes'); store.save(b); if (S.drawer) { renderDrawer(); redrawLog(); } else renderView(true); return;
   }
   if (e.target.dataset.oblayer != null) { const b = cur(); if (!editable(b)) return; const ev = b.events[+e.target.dataset.oblayer], l = b.layers.find(x => x.id === e.target.value); if (ev && l) { ev.layer = l.id; ev.depth = l.top; ev.to = l.bottom; b.events.sort((a, c) => (a.depth ?? -1) - (c.depth ?? -1)); (S.dsel ||= {}).events = b.events.indexOf(ev); if (S.drawer?.kind === 'obs') S.drawer.i = b.events.indexOf(ev); logChange(b, 'Drilling notes'); store.save(b); if (S.drawer) { renderDrawer(); redrawLog(); } else renderView(true); } return; }
+  if (e.target.id === 'bm-enh') { if (!S.readOnly) { setSite({ ...(siteOf() || {}), enh: e.target.checked }); BM.lev = { m: 1, b: 0 }; renderView(true); setTimeout(enhMeasure, 600); } return; }
   if (e.target.id === 'basemap') { if (!S.readOnly) { setSite({ ...(siteOf() || {}), basemap: e.target.value }); S.tileWarned = false; renderView(true); } return; }
   if (e.target.id === 'lab-graph') { if (!S.readOnly) { S.co.labGraph = e.target.value; store.saveCompany(); renderView(true); } return; }
   if (e.target.id === 'img-file') { if (e.target.files.length) addImagery(e.target.files); e.target.value = ''; return; }
