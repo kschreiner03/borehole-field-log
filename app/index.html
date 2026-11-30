@@ -4939,10 +4939,10 @@ function logSVG(b, W) {
     out.push(soilRects(cG.x, y0, cG.w, h, l.uscs, l.origin, l.texture), hzTag(cG.x, y0, h, l.hz));
     const dash = subOf(layers, i + 1) ? ' stroke-dasharray="4 3"' : '';
     // the boundary in the description column sits where the next layer's text starts: a leader slants to it when the text moved
-    const DX = cWl.x + cWl.w, bl = i < layers.length - 1 ? st[i + 1].at : y1, sw = `style="stroke:var(--muted)" stroke-width=".8"${dash}`;
+    const last = i === layers.length - 1, DE = last && cOb.w ? cOb.x : cSm.x, DX = cWl.x + cWl.w, bl = i < layers.length - 1 ? st[i + 1].at : y1, sw = `style="stroke:var(--muted)" stroke-width=".8"${dash}`;
     out.push(`<line x1="${cG.x}" x2="${cG.x + cG.w}" y1="${y1}" y2="${y1}" ${sw}/>` + (Math.abs(bl - y1) > .5
-      ? `<path data-leader="1" d="M${DX} ${y1}L${DX + 8} ${bl.toFixed(1)}H${cOb.x}" fill="none" ${sw}/>${cOb.w ? `<line x1="${cOb.x}" x2="${cSm.x}" y1="${y1}" y2="${y1}" ${sw}/>` : ''}`
-      : `<line x1="${DX}" x2="${cSm.x}" y1="${y1}" y2="${y1}" ${sw}/>`));
+      ? `<path data-leader="1" d="M${DX} ${y1}L${DX + 8} ${bl.toFixed(1)}H${cOb.x}" fill="none" ${sw}/>${cOb.w && !last ? `<line x1="${cOb.x}" x2="${cSm.x}" y1="${y1}" y2="${y1}" ${sw}/>` : ''}`
+      : `<line x1="${DX}" x2="${DE}" y1="${y1}" y2="${y1}" ${sw}/>`));   // the end of the hole stops at the description's edge
     const lines = blocks[i], at = st[i].at, room = Math.floor(((i < layers.length - 1 ? st[i + 1].at : Math.max(y1, at + st[i].h)) - at - 6) / 14);
     if (room >= 1) {
       const shown = lines.slice(0, room);
@@ -9765,7 +9765,7 @@ function pageSVG(b, pi, pn) {
   });
   if (layers.length) {
     const eoh = layers[layers.length - 1].bottom, ye = Y(eoh);
-    if (ye >= by0 && ye <= by1) { o.push(line(C.sym.x, ye, X1, ye, 'var(--ink)', 1.4)); remarkLines(`END OF BOREHOLE AT ${fx(eoh)} ${U.toUpperCase()}${b.termination ? ' – ' + b.termination.toUpperCase() : ''}`, C.desc.w - 8, `700 ${7.5 * F}px Arial,Helvetica,sans-serif`, 3).forEach((t, j) => o.push(T(C.desc.x + 4, ye + 14 + j * 9.5 * F, t, { s: 7.5, w: 700 }))); }
+    if (ye >= by0 && ye <= by1) { o.push(line(C.sym.x, ye, C.desc.x + C.desc.w, ye, 'var(--ink)', 1.4)); remarkLines(`END OF BOREHOLE AT ${fx(eoh)} ${U.toUpperCase()}${b.termination ? ' – ' + b.termination.toUpperCase() : ''}`, C.desc.w - 8, `700 ${7.5 * F}px Arial,Helvetica,sans-serif`, 3).forEach((t, j) => o.push(T(C.desc.x + 4, ye + 14 + j * 9.5 * F, t, { s: 7.5, w: 700 }))); }
   }
   if (C.ob) {   // observations: a layer's list from its top, the rest at their own depth; wrapped to the column's measured width and stacked, so nothing is cut short or drawn over
     const { groups, loose } = obsByLayer(b), lh = 10.5 * f, font = `${LOG_PT * F}px Arial,Helvetica,sans-serif`, ww = C.ob.w - 12, wr = t => remarkLines(t, ww, font, 999);
