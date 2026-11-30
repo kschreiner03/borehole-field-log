@@ -4958,23 +4958,21 @@ function logSVG(b, W) {
   // observations: listed inside the band of the layer they belong to, or at their own depth; obsHits are their click areas
   const obsHits = [];
   if (cOb.w) {
-    const { groups, loose } = obsByLayer(b), cpl = Math.floor((cOb.w - 16) / 6.3);
-    for (const [l, evs] of groups) {
-      const y0 = y(l.top), room = Math.max(1, Math.floor((y(l.bottom) - y0 - 6) / 13)), lines = evs.flatMap(e => wrap(obsLabel(e), cpl).map((t, j) => ({ t, e, first: !j })));
-      const shown = lines.length > room ? [...lines.slice(0, room - 1), { t: `+ ${lines.length - room + 1} more line${lines.length - room + 1 === 1 ? '' : 's'}`, more: true }] : lines;
-      out.push(`<g><title>${esc(`${fx(l.top)}–${fu(l.bottom)} · ${evs.map(obsLabel).join('; ')}`)}</title>`);
-      shown.forEach((x, j) => out.push(`<text x="${cOb.x + (x.first ? 8 : 16)}" y="${y0 + 16 + j * 13}" style="font:${x.more ? 'italic ' : ''}12px var(--f-body);fill:var(--earth)">${x.first ? '• ' : ''}${esc(x.t)}</text>`));
-      shown.forEach((x, j) => { if (x.e) { const h = obsHits.find(o => o.e === x.e); if (h) h.h = y0 + 19 + j * 13 - h.y; else obsHits.push({ e: x.e, y: y0 + 6 + j * 13, h: 13 }); } });
+    // a layer's list from its top, the rest at their own depth; wrapped to the column's measured width and stacked, so nothing is cut short or drawn over
+    const { groups, loose } = obsByLayer(b), font = '12px ' + (getComputedStyle(document.documentElement).getPropertyValue('--f-body').trim() || 'Arial,sans-serif'), ww = cOb.w - 22, wr = t => remarkLines(t, ww, font, 999);
+    const items = [...groups.map(([l, evs]) => ({ y: y(l.top) + 3, d: y(l.top), title: `${fx(l.top)}–${fu(l.bottom)} · ${evs.map(obsLabel).join('; ')}`, lines: evs.flatMap(e => wr(obsLabel(e)).map((t, j) => ({ t, e, first: !j }))) })),
+      ...loose.map(e => ({ e, y: y(e.depth) - 9, d: y(e.depth), title: `${obsDepth(e)} · ${obsLabel(e)}`, lines: wr(obsLabel(e)).map((t, j) => ({ t, e, first: !j })) }))].sort((a, c) => a.y - c.y);
+    const lst = stackBlocks(items.map(x => ({ y: x.y, h: x.lines.length * 13 + 3 })), T, Infinity);
+    items.forEach((x, k) => {
+      const at = lst[k].at, bx = cOb.x + 3, y1 = x.e?.to != null ? y(x.e.to) : null;
+      out.push(`<g><title>${esc(x.title)}</title>`);
+      if (y1 != null && y1 - x.d > 2) out.push(`<path d="M${bx + 3} ${x.d}H${bx}V${y1}H${bx + 3}" fill="none" style="stroke:var(--earth)" stroke-width="1"/>`);
+      if (Math.abs(at - x.y) > 2) out.push(`<path d="M${bx} ${x.d}L${bx + 4} ${(at + 9).toFixed(1)}" fill="none" style="stroke:var(--earth)" stroke-width=".8"/>`);   // moved down to make room
+      out.push(`<rect x="${cOb.x + 5}" y="${(at + 3).toFixed(1)}" width="${cOb.w - 7}" height="${x.lines.length * 13 + 1}" style="fill:var(--panel)"/>`);   // lines stop at the text
+      x.lines.forEach((q, j) => out.push(`<text x="${cOb.x + (q.first ? 8 : 16)}" y="${(at + 13 + j * 13).toFixed(1)}" style="font:12px var(--f-body);fill:var(--earth);stroke:var(--panel);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke">${q.first ? '• ' : ''}${esc(q.t)}</text>`));
       out.push('</g>');
-    }
-    const lz = loose.map(e => ({ e, lines: wrap(obsLabel(e), cpl) })), lst = stackBlocks(lz.map(x => ({ y: y(x.e.depth) - 9, h: x.lines.length * 13 + 3 })), T, T + H);
-    lz.forEach(({ e, lines }, k) => {
-      const at = lst[k].at, y0 = y(e.depth), y1 = e.to != null ? y(e.to) : null, bx = cOb.x + 3;
-      out.push(`<g><title>${esc(`${obsDepth(e)} · ${obsLabel(e)}`)}</title>`);
-      if (y1 != null && y1 - y0 > 2) out.push(`<path d="M${bx + 3} ${y0}H${bx}V${y1}H${bx + 3}" fill="none" style="stroke:var(--earth)" stroke-width="1"/>`);
-      if (Math.abs(at + 9 - y0) > 2) out.push(`<path d="M${bx} ${y0}L${bx + 4} ${(at + 9).toFixed(1)}" fill="none" style="stroke:var(--earth)" stroke-width=".8"/>`);
-      lines.forEach((t, j) => out.push(`<text x="${cOb.x + (j ? 16 : 8)}" y="${(at + 13 + j * 13).toFixed(1)}" style="font:12px var(--f-body);fill:var(--earth)">${j ? '' : '• '}${esc(t)}</text>`));
-      out.push('</g>'); obsHits.push({ e, y: at + 2, h: lines.length * 13 + 2 });
+      x.lines.forEach((q, j) => { const h = obsHits.find(o => o.e === q.e); if (h) h.h = at + 15 + j * 13 - h.y; else obsHits.push({ e: q.e, y: at + 2 + j * 13, h: 13 }); });
+      extra = Math.max(extra, at + x.lines.length * 13 + 6 - (T + H));   // the log grows to show the last of them
     });
   }
   // samples (drawn over the sampled interval), then the test plots at mid-sample depth
@@ -9613,7 +9611,7 @@ function pageSVG(b, pi, pn) {
   const wellRight = !!well && lay('well') === 1;
   const AM = attMax(b), PC = pdfCols(b), on = k => PDF_KEYS.includes(k) ? PC.on.has(k) : colOn(b, k), F = lay('text'), f = F / 1.3;   // F: type scale for print; f: spacing relative to Normal
   const o = [];
-  const T = (x, y, t, o2 = {}) => `<text x="${x}" y="${y}" style="font:${o2.w || ''} ${+((o2.s || 8) * F).toFixed(2)}px Arial,Helvetica,sans-serif;fill:${o2.c || 'var(--ink)'}" ${o2.a ? `text-anchor="${o2.a}"` : ''}>${esc(t)}</text>`;
+  const T = (x, y, t, o2 = {}) => `<text x="${x}" y="${y}" style="font:${o2.w || ''} ${+((o2.s || 8) * F).toFixed(2)}px Arial,Helvetica,sans-serif;fill:${o2.c || 'var(--ink)'}${o2.halo ? `;stroke:${o2.halo};stroke-width:${((o2.s || 8) * F * .3).toFixed(2)}px;stroke-linejoin:round;paint-order:stroke` : ''}" ${o2.a ? `text-anchor="${o2.a}"` : ''}>${esc(t)}</text>`;
   const line = (x1, y1, x2, y2, c = 'var(--ink)', w = .6, extra = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${c}" stroke-width="${w}" ${extra}/>`;
   // a title too long for its box gets a little smaller, then goes onto two lines (at a space near the middle), never crossing the box
   const fitT = (x, y, t, maxW, o2) => {
@@ -9760,22 +9758,19 @@ function pageSVG(b, pi, pn) {
   });
   if (layers.length) {
     const eoh = layers[layers.length - 1].bottom, ye = Y(eoh);
-    if (ye >= by0 && ye <= by1) { o.push(line(C.sym.x, ye, X1, ye, 'var(--ink)', 1.4)); o.push(T(C.desc.x + 4, ye + 14, `END OF BOREHOLE AT ${fx(eoh)} ${U.toUpperCase()}${b.termination ? ' – ' + b.termination.toUpperCase() : ''}`, { s: 7.5, w: 700 })); }
+    if (ye >= by0 && ye <= by1) { o.push(line(C.sym.x, ye, X1, ye, 'var(--ink)', 1.4)); remarkLines(`END OF BOREHOLE AT ${fx(eoh)} ${U.toUpperCase()}${b.termination ? ' – ' + b.termination.toUpperCase() : ''}`, C.desc.w - 8, `700 ${7.5 * F}px Arial,Helvetica,sans-serif`, 3).forEach((t, j) => o.push(T(C.desc.x + 4, ye + 14 + j * 9.5 * F, t, { s: 7.5, w: 700 }))); }
   }
-  if (C.ob) {   // observations listed inside their layer's band
-    const { groups, loose } = obsByLayer(b), lh = 10.5 * f, cpl = Math.round(19 / f);
-    for (const [l, evs] of groups) {
-      const yA = Math.max(Y(l.top), by0), yB = Math.min(Y(l.bottom), by1); if (yB <= yA) continue;
-      const room = Math.max(1, Math.floor((yB - yA - 4) / lh)), lines = evs.flatMap(e => wrap(obsLabel(e), cpl).map((t, j) => ({ t, first: !j })));
-      const shown = lines.length > room ? [...lines.slice(0, room - 1), { t: `+ ${lines.length - room + 1} more`, more: true }] : lines;
-      shown.forEach((x, j) => o.push(T(C.ob.x + (x.first ? 4 : 9), yA + lh + 1 + j * lh, (x.first ? '• ' : '') + x.t, { s: LOG_PT, c: 'var(--earth)' })));
-    }
-    const lz = loose.filter(e => Y(e.depth) >= by0 && Y(e.depth) <= by1).map(e => ({ e, lines: wrap(obsLabel(e), cpl) })), lst = stackBlocks(lz.map(x => ({ y: Y(x.e.depth) - lh * .7, h: x.lines.length * lh + 2 })), by0, by1);
-    lz.forEach(({ e, lines }, k) => {
-      const at = lst[k].at, y0 = Y(e.depth), y1 = e.to != null ? Math.min(Y(e.to), by1) : null, bx = C.ob.x + 2;
-      if (y1 != null && y1 - y0 > 2) o.push(`<path d="M${bx + 2} ${y0}H${bx}V${y1}H${bx + 2}" fill="none" style="stroke:var(--earth)" stroke-width=".6"/>`);
-      if (Math.abs(at + lh * .7 - y0) > 1.5) o.push(`<path d="M${bx} ${y0}L${bx + 2} ${(at + lh * .7).toFixed(1)}" fill="none" style="stroke:var(--earth)" stroke-width=".5"/>`);
-      lines.forEach((t, j) => o.push(T(C.ob.x + (j ? 9 : 4), at + lh + j * lh, (j ? '' : '• ') + t, { s: LOG_PT, c: 'var(--earth)' })));
+  if (C.ob) {   // observations: a layer's list from its top, the rest at their own depth; wrapped to the column's measured width and stacked, so nothing is cut short or drawn over
+    const { groups, loose } = obsByLayer(b), lh = 10.5 * f, font = `${LOG_PT * F}px Arial,Helvetica,sans-serif`, ww = C.ob.w - 12, wr = t => remarkLines(t, ww, font, 999);
+    const items = [...groups.filter(([l]) => Y(l.bottom) > by0 && Y(l.top) < by1).map(([l, evs]) => ({ y: Math.max(Y(l.top), by0) + 1, d: Math.max(Y(l.top), by0), lines: evs.flatMap(e => wr(obsLabel(e)).map((t, j) => ({ t, first: !j }))) })),
+      ...loose.filter(e => Y(e.depth) >= by0 && Y(e.depth) <= by1).map(e => ({ e, y: Y(e.depth) - lh * .7, d: Y(e.depth), lines: wr(obsLabel(e)).map((t, j) => ({ t, first: !j })) }))].sort((a, c) => a.y - c.y);
+    const lst = stackBlocks(items.map(x => ({ y: x.y, h: x.lines.length * lh + 2 })), by0, by1);
+    items.forEach((x, k) => {
+      const at = lst[k].at, bx = C.ob.x + 2, y1 = x.e?.to != null ? Math.min(Y(x.e.to), by1) : null;
+      if (y1 != null && y1 - x.d > 2) o.push(`<path d="M${bx + 2} ${x.d}H${bx}V${y1}H${bx + 2}" fill="none" style="stroke:var(--earth)" stroke-width=".6"/>`);
+      if (Math.abs(at - x.y) > 1.5) o.push(`<path d="M${bx} ${x.d}L${bx + 2} ${(at + lh * .7).toFixed(1)}" fill="none" style="stroke:var(--earth)" stroke-width=".5"/>`);   // moved down to make room: a leader back to its depth
+      o.push(`<rect x="${C.ob.x + 3}" y="${(at + lh * .25).toFixed(1)}" width="${C.ob.w - 4}" height="${(x.lines.length * lh + 1).toFixed(1)}" style="fill:#fff"/>`);   // lines stop at the text
+      x.lines.forEach((q, j) => o.push(T(C.ob.x + (q.first ? 4 : 9), at + lh + j * lh, (q.first ? '• ' : '') + q.t, { s: LOG_PT, c: 'var(--earth)', halo: '#fff' })));   // lines pass behind the words
     });
   }
   // samples over their sampled interval; tests plotted at mid-sample depth
