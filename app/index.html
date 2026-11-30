@@ -8041,6 +8041,19 @@ function commitImport() {
   toast(`Imported ${pending.boreholes.length} borehole${pending.boreholes.length > 1 ? 's' : ''}.`);
   pending = null; render();
 }
+/* A file picker asked for without a click on the page (a command from the window's menu bar arrives as a message) is refused by the
+   browser engine without a word. Then a small prompt asks for the click, and its button opens the picker. */
+{ const click0 = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () {
+    if (this.type !== 'file' || !navigator.userActivation || navigator.userActivation.isActive) return click0.call(this);
+    const inp = this; document.getElementById('pick-ask')?.remove();
+    const d = document.createElement('div'); d.id = 'pick-ask'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Choose a file');
+    d.style.cssText = 'position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);font:14px var(--f-body)';
+    d.innerHTML = '<span>Choose the file to open</span><button type="button" class="btn primary" data-pick="go">Choose file…</button><button type="button" class="btn link" data-pick="no">Cancel</button>';
+    d.addEventListener('click', e => { const k = e.target.closest('[data-pick]')?.dataset.pick; if (!k) return; d.remove(); if (k === 'go') click0.call(inp); });
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') d.remove(); });
+    document.body.append(d); d.querySelector('[data-pick="go"]').focus();
+  }; }
 function closeOverlay() { $('#overlay').hidden = true; $('#overlay').innerHTML = ''; }
 function dataRows(bhs, unit) {
   const c = v => v == null ? '' : +(unit === 'ft' ? v * FT : v).toFixed(3);
@@ -18813,7 +18826,7 @@ document.addEventListener('click', e => {
     case 'backup': backup(); break;
     case 'restore': case 'open-file': openFile(); break;
     case 'save-bh': saveBorehole(); break;
-    case 'imp-bh': if (!S.readOnly) $('#bh-file').click(); break;
+    case 'imp-bh': if (S.readOnly) break; if (window.desktop?.open) window.desktop.open().then(r => { if (r) importFromFile(new File([r.text], r.name)); }); else $('#bh-file').click(); break;   // the desktop's own dialog: it needs no click on the page
     case 'save-proj': saveProject(); break;
     case 'same-above': { const l = b?.layers[S.layer], up = b?.layers[S.layer - 1]; if (!l || !up || !editable(b)) break; for (const k of LAYER_COPY) l[k] = up[k] ?? ''; logChange(b, 'Soil layers'); store.save(b); refreshLayerEditor(b); break; }
     case 'imp-lab': if (!S.readOnly) importLab(); break;
