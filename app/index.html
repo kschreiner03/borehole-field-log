@@ -1765,7 +1765,7 @@ body.field .bl-row { padding: 10px 12px; font-size: 15px; } body.field .prail bu
 <input type="file" id="cmp-img-file" accept="image/*" hidden>
 <input type="file" id="rep-file" accept=".pdf,application/pdf,image/*" multiple hidden>
 <input type="file" id="restore-file" accept=".bhp,.bhlog,.bh,.json,application/json" hidden>
-<input type="file" id="bh-file" accept=".bh,application/json" multiple hidden>
+<input type="file" id="bh-file" accept=".bh,.bhp,.bhlog,application/json" multiple hidden>
 <aside class="drawer edit" id="drawer" hidden aria-label="Edit"></aside>
 <div class="find" id="find" hidden></div>
 <div class="ql" id="qlog" hidden></div>
@@ -3752,7 +3752,7 @@ function wsHTML(b) {
     <aside class="ws-log" aria-label="Log"><header><b>Log</b><span class="note">updates as you type</span><span class="sp"></span><button class="tb" data-tab="log" title="The full log sheet: click any part of it to edit, add graphs">Full page</button><button class="tb" data-tab="report">PDF preview</button></header>
     <div class="ql-col ws-col" id="ws-col"></div></aside></div>`;
 }
-const WS_MORE = { layers: 'Selected layer: pick lists and full description', samples: 'Selected sample: lab results, grain size and photos', water: 'Selected reading: details' };
+const WS_MORE = { layers: 'Selected layer: pick lists and full description', samples: 'Selected sample: lab results, grain size and photos', water: 'Selected reading: details', obs: 'Selected observation: details' };
 /* put a grid at the top of the Soil, Samples and Water sections, and fold the one-at-a-time editors under it */
 function wsDecorate(b) {
   const fold = (sec, key, el) => {
@@ -3763,6 +3763,7 @@ function wsDecorate(b) {
   const ls = $('#sec-layers'), lsp = ls?.querySelector('.layers-split'); host(lsp, ['layerList']);
   const sm = document.querySelector('.ws [data-t="samples"]'), smb = sm?.querySelector('.body.lf'); host(smb, ['samples', 'tests', 'ec']); fold(sm, 'samples', smb);
   const wt = document.querySelector('.ws [data-t="water"]'), wtl = wt?.querySelector('.lf'); host(wtl, ['water']); fold(wt, 'water', wtl);
+  const ob = document.querySelector('.ws [data-t="notes"]'), obl = ob?.querySelector('.body.lf'); host(obl, ['obs']); fold(ob, 'obs', obl);   // every observation in one table
   if (wt && b.well?.installed) wt.insertAdjacentHTML('afterend', gwSamplesHTML(b));
   wsGrids(); wsWhich();
 }
@@ -4032,6 +4033,8 @@ const SHEETS = {
     blank: (b, prev) => SHEETS.samples.blank(b, prev) },
   ec: { name: 'EC readings', key: 'ecr', by: 'depth', cols: [['depth', 'Depth', 'depth'], ['v', 'EC (dS/m)', 'num'], ['note', 'Remarks', 'text']],
     blank: (b, prev) => ({ id: uid('e'), depth: null, v: null, note: '' }) },
+  obs: { name: 'Observations', key: 'events', by: 'depth', cols: [['depth', 'From', 'depth'], ['to', 'To', 'depth'], ['kind', 'Observation', 'pick', () => OBS_KINDS], ['level', 'Strength', 'pick', () => OBS_LEVELS], ['text', 'Note', 'text'], ['time', 'Time', 'text']],
+    blank: (b, prev) => ({ id: uid('e'), time: qlNow(), depth: prev?.to ?? prev?.depth ?? null, to: null, kind: '', level: '', text: '' }) },
   water: { name: 'Water levels', key: 'water', by: 'date', cols: [
     ['date', 'Date', 'date'], ['kind', 'Reading', 'pick', () => Object.values(WATER_KINDS), WATER_KINDS], ['measured', 'Depth to water', 'depth'], ['ref', 'Measured from', 'pick', () => ['Ground surface', 'Top of standpipe'], { gs: 'Ground surface', toc: 'Top of standpipe' }],
     ['depth', 'Below ground', 'calcdepth', r => r.depth]],
@@ -4149,7 +4152,9 @@ function gridWrite(cells, sheet = S.tsheet) {
       r.uscs = q.uscs; r.texture = q.texture || ''; if (q.mods && !r.mods) r.mods = q.mods;
       if (r.consistency && !stateList(r.uscs).includes(r.consistency)) r.consistency = ''; touched.add(b); continue;
     }
+    if (c[0] === 'texture' && sheet === 'layers' && csscCode(s0)) { r.texture = 'cssc|' + csscCode(s0); touched.add(b); continue; }   // SiCL, LFS…
     const v = cellParse(c, txt); if (v === undefined) { bad++; continue; }
+    if (sheet === 'obs' && ['depth', 'to'].includes(c[0]) && r.layer) delete r.layer;   // given its own depths, it no longer follows its layer
     r[c[0]] = v;
     if (sheet === 'water' && ['measured', 'ref'].includes(c[0])) recomputeWater(r, b);
     if (c[0] === 'uscs' && r.consistency && !stateList(r.uscs).includes(r.consistency)) r.consistency = '';
@@ -4372,6 +4377,9 @@ const csscBase = n => /^loamy .*sand$/i.test(n) ? 'Loamy sand' : /^(coarse|fine|
 /* a CSSC class from its abbreviation as typed (SiCL, sicl, LFS). CL and SC stay USCS group symbols. */
 const csscCode = w => { if (!w || SOILS[w.toUpperCase()]) return ''; const e = CSSC_TEX.find(([, a]) => a === w) || (w.length > 1 ? CSSC_TEX.find(([, a]) => a.toLowerCase() === w.toLowerCase()) : null); return e ? e[0] : ''; };
 const csscOptLabel = n => CSSC_ABBR[n] ? `${CSSC_ABBR[n]} – ${n}` : n;
+const texOptLabel = (k, n) => k === 'cssc' ? csscOptLabel(n) : k === 'aashto' ? `${n} – ${TEXTURES.aashto.desc[n]}` : n;
+/* every soil name as 'system|name' → a label that starts with the name, for the layers table */
+const TEX_ALL = () => Object.fromEntries(Object.entries(TEXTURES).filter(([k]) => k !== 'usda').flatMap(([k, v]) => v.list.map(n => [k + '|' + n, `${n} (${{ cssc: 'CSSC' + (CSSC_ABBR[n] ? ', ' + CSSC_ABBR[n] : ''), astm: 'ASTM', cfem: 'CFEM', bs: 'BS 5930', aashto: 'AASHTO' }[k]})`])));
 const TEXTURES = {
   cssc: { name: 'CSSC – Canadian System of Soil Classification texture classes', list: CSSC_TEX.map(x => x[0]) },
   usda: { name: 'USDA texture classes', list: ['Sand', 'Loamy sand', 'Sandy loam', 'Loam', 'Silt loam', 'Silt', 'Sandy clay loam', 'Clay loam', 'Silty clay loam', 'Sandy clay', 'Silty clay', 'Clay'] },
@@ -4385,6 +4393,7 @@ const TEXTURES = {
     desc: { 'A-1-a': 'stone fragments, gravel and sand', 'A-1-b': 'gravel and sand', 'A-2-4': 'silty gravel and sand', 'A-2-5': 'silty gravel and sand', 'A-2-6': 'clayey gravel and sand', 'A-2-7': 'clayey gravel and sand', 'A-3': 'fine sand', 'A-4': 'silty soil', 'A-5': 'elastic silty soil', 'A-6': 'clayey soil', 'A-7-5': 'elastic clayey soil', 'A-7-6': 'high-plasticity clayey soil' } },
 };
 const texOf = l => { if (!l?.texture) return null; const [sys, ...rest] = l.texture.split('|'); const name = rest.join('|'); return TEXTURES[sys] ? { sys, name } : null; };
+SHEETS.layers.cols.splice(SHEETS.layers.cols.findIndex(c => c[0] === 'desc'), 0, ['texture', 'Soil name (CSSC, CFEM, ASTM…)', 'pick', () => Object.values(TEX_ALL()), TEX_ALL()]);   // the layers table: any naming system
 /* principal and secondary soil kinds named by a texture class, for its graphic pattern */
 function textureKinds(t) {
   if (!t) return null;
@@ -5357,7 +5366,7 @@ function layerDetail(b) {
     if (k === 'uscs') {   // a dropdown of every symbol; the person's own list, or the ones they use most, first
       const mine = myBtnAll().uscs?.length ? myBtnAll().uscs.filter(c => SOILS[c]) : Object.entries(use.uscs || {}).sort((a, c) => c[1] - a[1]).map(x => x[0]).filter(c => SOILS[c]).slice(0, 6);
       const top = mine.length ? `<optgroup label="${myBtnAll().uscs?.length ? 'Your list' : 'Most used'}" data-mine="1">${mine.map(c => `<option value="${c}">${esc(symLabel(c, SOILS[c]))}</option>`).join('')}</optgroup>` : '';
-      const cs = `<optgroup label="CSSC texture classes">${CSSC_TEX.map(([n]) => `<option value="cssc|${n}" ${!l.uscs && l.texture === 'cssc|' + n ? 'selected' : ''}>${esc(csscOptLabel(n))}</option>`).join('')}</optgroup>`;
+      const cs = Object.entries(TEXTURES).filter(([k]) => k !== 'usda').map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.map(n => `<option value="${k}|${esc(n)}" ${!l.uscs && l.texture === k + '|' + n ? 'selected' : ''}>${esc(texOptLabel(k, n))}</option>`).join('')}</optgroup>`).join('');   // every naming system, after the group symbols
       return `<div class="qd-row lstep" data-step="uscs">${head}<div class="lstep-b"><select ${at('uscs')} ${dis} aria-label="Soil type" style="max-width:420px">${soilOpts(l.uscs).replace('<option value="">—</option>', `<option value="">Choose the soil type…</option>${top}`)}${cs}</select></div></div>`;
     }
     const btns = k === 'consistency' && !states.length ? '<span class="note">Pick a soil first.</span>' : (single ? qp(k, list, k === 'origin' ? ORIGINS : k === 'consistency' ? CONS_LABEL : null) : multi(k, list)) + extra;
@@ -5458,7 +5467,7 @@ function onField(e) {
       const next = b.layers[+t.dataset.i + 1], old = row.bottom;
       if (next && (next.top == null || Math.abs(next.top - (old ?? -1)) < 1e-6)) next.top = v;
     }
-    if (sec === 'layers' && k === 'uscs' && String(v).startsWith('cssc|')) { row.texture = v; v = ''; }   // a CSSC class from the Soil list: the texture, no group symbol
+    if (sec === 'layers' && k === 'uscs' && /^[a-z]+\|/.test(String(v))) { row.texture = v; const tx = texOf(row); v = tx?.sys === 'astm' && SOILS[astmSymbol(tx.name)] ? astmSymbol(tx.name) : ['cfem', 'bs'].includes(tx?.sys) ? ltInfer(tx.name, tx.name)?.code || '' : ''; }   // a soil name from the Soil list: the texture, with the group symbol where the name gives one (none for CSSC)
     row[k] = v;
     if (sec === 'layers' && k === 'texture') {
       const tx = texOf(row);
@@ -8199,6 +8208,39 @@ async function importBorehole(file) {
   S.sel = b.id; S.layer = 0; S.formStale = true; render(); setSync();
   toast(`${b.name} ${replace ? 'replaced' : 'imported'} into ${projKey(b) || 'this project'}.`);
 }
+/* boreholes from another person's save file (a project .bhp, a backup .bhlog, or a .bh), into the project open here: each is listed
+   with how it compares with the copy here (new, newer, older, the same), and the ones ticked are added or replace the copy here, with
+   their photos. So several people can log separately and bring their boreholes together. A borehole matches by its id, else its name. */
+async function importFromFile(file) {
+  if (S.readOnly) { toast('This log is view only; boreholes cannot be imported into it.'); return; }
+  let data = null; try { data = JSON.parse(await file.text()); } catch { /* not JSON */ }
+  if (data?.kind === 'borehole') { await importBorehole(file); return; }
+  const list = (Array.isArray(data) ? data : data?.boreholes || []).filter(r => r && typeof r === 'object' && !r.example);
+  if (!list.length || (data?.app && data.app !== 'borehole-field-log')) { toast(`${file.name} has no boreholes this app can read.`); return; }
+  const into = cur() || projList()[0], here = projList(), dlg = (r) => r ? new Date(r).toLocaleDateString('en-CA') : '—';
+  const rows = list.map((raw, i) => { const mine = here.find(b => b.id === raw.id) || here.find(b => (b.name || '').trim().toLowerCase() === (raw.name || '').trim().toLowerCase());
+    const st = !mine ? 'new' : JSON.stringify(normalize(structuredClone(raw))) === JSON.stringify(mine) ? 'same' : (raw.updated || '') > (mine.updated || '') ? 'newer' : 'older'; return { raw, i, mine, st }; });
+  const say = { new: 'New here', newer: 'Newer than yours: replaces it', older: 'Older than yours: replaces it if ticked', same: 'The same as yours' };
+  dialog('Add boreholes from ' + esc(file.name), `<p class="note" style="margin:0 0 8px">Ticked boreholes go into <b>${esc(into ? projKey(into) || 'this project' : 'a new project')}</b>, with their photos. One already here (same id or name) is replaced by the file's copy; the rest of your project is not touched.</p>
+    <div class="scroll-x" style="max-height:52vh;overflow:auto"><table class="sum"><thead><tr><th></th><th>Borehole</th><th>From project</th><th class="r">Layers</th><th class="r">Samples</th><th>Last edited</th><th>Here</th></tr></thead><tbody>`
+    + rows.map(r => `<tr><td><input type="checkbox" data-impf="${r.i}" ${r.st === 'new' || r.st === 'newer' ? 'checked' : ''} aria-label="Add ${esc(r.raw.name || 'borehole')}"></td><td><b>${esc(r.raw.name || 'unnamed')}</b></td><td>${esc(r.raw.project || '—')}</td><td class="r">${(r.raw.layers || []).length}</td><td class="r">${(r.raw.samples || []).length}</td><td>${dlg(r.raw.updated)}</td><td class="note">${say[r.st]}${r.mine && r.st !== 'new' ? ' (yours: ' + dlg(r.mine.updated) + ')' : ''}</td></tr>`).join('')
+    + '</tbody></table></div>', '<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="impf-go">Add ticked boreholes</button>');
+  $('#impf-go').onclick = async () => {
+    const pick = rows.filter(r => document.querySelector(`[data-impf="${r.i}"]`)?.checked); closeOverlay(); if (!pick.length) return;
+    const at = new Date().toISOString(), photos = Array.isArray(data.photos) ? data.photos : []; let n = 0, rp = 0;
+    for (const r of pick) {
+      const b = normalize(structuredClone(r.raw)), from = b.id; delete b.example;
+      if (into) for (const k of ['project', 'projNo', 'client']) b[k] = into[k] || '';
+      if (r.mine) { b.id = r.mine.id; rp++; } else { if (!b.id || S.bh.has(b.id)) b.id = uid('bh-'); n++; }
+      b.history = [...(b.history || []), { at, by: S.me || '', what: (r.mine ? 'Replaced' : 'Added') + ' from ' + file.name }];
+      S.bh.set(b.id, b); store.save(b);
+      for (const ph of photos.filter(p => p && p.bhId === from && typeof p.data === 'string')) { try { await photoStore.put({ ...ph, id: r.mine || from === b.id ? ph.id : uid('ph'), bhId: b.id }); } catch { /* storage full: the log still comes in */ } }
+    }
+    if (S.mode === 'local') store.saveLocal();
+    S.sel = S.sel && S.bh.has(S.sel) ? S.sel : [...S.bh.keys()][0]; S.formStale = true; render(); setSync();
+    toast([n && `${n} borehole${n === 1 ? '' : 's'} added`, rp && `${rp} replaced`].filter(Boolean).join(', ') + ' from ' + file.name + '.');
+  };
+}
 /* opening a .bh file (Open…, or a double-click) puts the borehole back in its own project, not the one open here; the file is
    the master copy, so it replaces the copy here, asking first when the copy here is issued or was edited after the file's */
 async function openBorehole(file) {
@@ -8279,7 +8321,7 @@ function openFileMenu() {
     ['save-proj-as', 'Save project as…', `${MOD}Shift+S · a copy under a new name or folder`, I('<path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3"/><path d="M9 15.5h6M12 12.5v6"/>')],
     ['open-file', 'Open…', `${MOD}O · a project (.bhp) replaces your copy of it; a borehole (.bh) goes back to its own project`, I('<path d="M3 6.5h6l2 2h10V19H3z"/>')],
     ['import', 'Import Excel into this project', 'Boreholes, layers and samples from a spreadsheet', I('<path d="M4 15v5h16v-5M12 3v12M7.5 10.5 12 15l4.5-4.5"/>')],
-    ['imp-bh', 'Import a borehole into this project', 'A copy of a .bh file, added to the project open here', I('<path d="M6 2.5h9l4 4V21.5H6z"/><path d="M15 2.5v4h4"/><path d="M12 17v-7M9 13l3-3 3 3"/>')],
+    ['imp-bh', 'Add boreholes from another file', 'From someone else\'s project (.bhp), backup (.bhlog) or borehole (.bh), into the project open here', I('<path d="M6 2.5h9l4 4V21.5H6z"/><path d="M15 2.5v4h4"/><path d="M12 17v-7M9 13l3-3 3 3"/>')],
     ['pdf-one', 'Download this log (PDF)', 'The selected borehole with your title block', I('<path d="M6 2.5h9l4 4V21.5H6z"/><path d="M15 2.5v4h4"/><path d="M9 13h7M9 16.5h5"/>')],
     ['save-bh', 'Export this borehole', 'The selected borehole and its photos as .bh, to send', I('<path d="M6 2.5h9l4 4V21.5H6z"/><path d="M15 2.5v4h4"/><path d="M12 10v7M9 14l3 3 3-3"/>')],
     ['export', 'Excel workbook', 'This project as an .xlsx report workbook', I('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 9h16M4 15h16M10 3v18"/>')],
@@ -18896,7 +18938,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'page-depth' || t.id === 'rp-depth') { S.pageFit = t.value === 'fit'; lsSet('bhlog.pageFit', S.pageFit ? '1' : '0'); if (!S.pageFit) { S.pageDepth = +t.value; lsSet('bhlog.pageDepth', S.pageDepth); } updateRibbon(); if (S.tab === 'report') renderView(true); }
   else if (t.id === 'ph-file') { if (t.files.length) addPhotos([...t.files]); t.value = ''; }
   else if (t.id === 'restore-file') { if (t.files[0]) restore(t.files[0]); t.value = ''; }
-  else if (t.id === 'bh-file') { (async () => { for (const f of t.files) await importBorehole(f); t.value = ''; })(); }
+  else if (t.id === 'bh-file') { (async () => { for (const f of t.files) await importFromFile(f); t.value = ''; })(); }
   else if (t.dataset.delpick != null) delCount();
   else if (t.id === 'opt-contours') { S.contours = t.checked; lsSet('bhlog.contours', t.checked ? '1' : ''); drawPlan(); renderList(sortedList()); }
   else if (t.id === 'opt-units') { S.showUnits = t.checked; drawSection($('#section'), $('#section-note'), undefined, sectionList()); }
@@ -18940,13 +18982,13 @@ setSync();
    Windows, ⌘ on Mac). Roles are native-only items the desktop app supplies itself (cut, copy, paste, zoom...). */
 const MENUS = [
   ['File', [['Projects…', 'projects'], ['New project…', 'new-project'], ['Project details…', 'proj-details'], ['New borehole', 'new', 'Mod+N'], '-', ['Open…', 'open-file', 'Mod+O'], ['Save project', 'save-proj', 'Mod+S'], ['Save project as…', 'save-proj-as', 'Mod+Shift+S'], '-',
-    ['Import Excel into this project…', 'import'], ['Import lab results into this project…', 'imp-lab'], ['Import a borehole into this project (.bh)…', 'imp-bh'], '-',
+    ['Import Excel into this project…', 'import'], ['Import lab results into this project…', 'imp-lab'], ['Add boreholes from another file (.bhp, .bhlog, .bh)…', 'imp-bh'], '-',
     ['Export this borehole (.bh)…', 'save-bh'], ['Export Excel workbook…', 'export'], ['Export all data (Excel)…', 'export-data'], ['Export AGS 4…', 'ags'], ['Export GIS…', 'gis'], '-', ['Back up everything (.bhlog)…', 'backup'], '-', ['Settings…', 'prefs', 'Mod+,']]],
   ['Edit', [['Undo', 'undo', 'Mod+Z'], ['Redo', 'redo', 'Mod+Y'], '-', { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, '-', ['Find…', 'find', 'Mod+F']]],
   ['View', [['Overview', 'tab:home'], ['Map & sections', 'tab:site'], ['Data tables', 'tab:table'], ['Groundwater', 'tab:gw'], ['Lab & contamination', 'tab:contam'], ['Outputs', 'tab:compose'], '-',
     ['Log & data', 'tab:edit', 'Mod+1'], ['Full log', 'tab:log', 'Mod+2'], ['PDF preview', 'tab:report', 'Mod+3'], '-', ['Open this page in a new window', 'win-page', 'Mod+Shift+N'], ['Attribute table in a new window', 'win-table'], '-', ['Field mode (large controls)', 'field'], { role: 'zoom' }, { role: 'dev' }]],
   ['Project', [['New borehole', 'new'], ['Monitoring round…', 'round'], ['Copy details to all boreholes…', 'apply-project'], '-', ['Site drawing…', 'site-img'], ['Import locations…', 'imp-loc'], ['Import shapes…', 'imp-shp'], ['Add imagery…', 'imp-img'], '-', ['Remove example boreholes', 'clear-examples']]],
-  ['Boreholes', [['Export this borehole (.bh)…', 'save-bh'], ['Import a borehole into this project (.bh)…', 'imp-bh'], '-', ['Log step by step', 'qlog', 'Mod+L'], ['Add sample', 'quick'], ['Drilling note', 'quick-note'], '-', ['Check log', 'check-log'], ['Mark ready for review', 'to-review'], ['Issue…', 'issue'], ['Revise', 'revise'], ['Comments', 'comments'], ['History', 'history'], '-',
+  ['Boreholes', [['Export this borehole (.bh)…', 'save-bh'], ['Add boreholes from another file (.bhp, .bhlog, .bh)…', 'imp-bh'], '-', ['Log step by step', 'qlog', 'Mod+L'], ['Add sample', 'quick'], ['Drilling note', 'quick-note'], '-', ['Check log', 'check-log'], ['Mark ready for review', 'to-review'], ['Issue…', 'issue'], ['Revise', 'revise'], ['Comments', 'comments'], ['History', 'history'], '-',
     ['Duplicate', 'duplicate'], ['Save as template', 'bh-tpl'], ['Delete…', 'delete']]],
   ['Tools', [['Find anything…', 'find', 'Mod+K'], ['Add-ons…', 'addons'], ['Log columns…', 'log-cols'], ['Graphs…', 'graphs'], ['Company, logo and initials…', 'settings'], '-', ['Load example: oil lease delineation', 'load-lloyd'], ['Load example: service-station plume', 'load-sk'], ['Load example: Dawn Lake excavation', 'load-dl'], ['Load example: cross-section and plume', 'load-xs']]],
   ['Reports', [['This log (PDF)', 'pdf-one', 'Mod+P'], ['All logs in the project (PDF)', 'pdf-all'], ['Report appendix (PDF)…', 'appendix'], ['Location plan (PDF)', 'plan-pdf'], '-', ['Report editor', 'tab:compose'], ['Excel workbook…', 'export']]],
