@@ -2669,7 +2669,7 @@ function ctlLayout() {
 }
 const GP_TABS = ['site', 'contam', 'xsec'];
 function gpPaneHTML(k) {
-  const T = GP_TOOLS[k], j = [...GIS.jobs.values()].filter(x => x.tool === k).pop(), off = !gisOn(), hist = [...GIS.jobs.values()].reverse();
+  const T = GP_TOOLS[k], j = [...GIS.jobs.values()].filter(x => x.tool === k).pop(), off = !gisOn() && !T.noGis, hist = [...GIS.jobs.values()].reverse();
   return `<div class="ctl-rz" data-ctlrz title="Drag to resize the panel"></div><div class="ctl-head gp-head"><button type="button" class="tb" data-act="gp-close" title="Back to the settings" aria-label="Back to the settings">${svgI('<path d="M15 6l-6 6 6 6"/>')}</button><b>Toolbox</b><span class="note">${esc(T.group)}</span><span class="sp"></span><button type="button" class="tb" data-act="gp-menu" title="Choose another tool" aria-label="Choose another tool">${svgI(NAV_ICON.gp)}</button></div>
     <section class="ctl-g"><div class="ctl-gb gp-pane">
       <div class="gp-ph"><b>${esc(T.name)}</b><small>${esc(T.by)}</small></div><p class="note">${esc(T.desc)}</p>
@@ -2939,7 +2939,7 @@ function mapBaseHTML() {
     : !S.apple.who ? 'Apple Maps needs a MapKit key from your Apple Developer account; Esri imagery is shown until then.'
     : S.apple.off ? 'Apple Maps refused the key, so Esri imagery is shown. Check it below.'
     : `Apple Maps close in (key ${esc(S.apple.who.keyId)}), Esri only further out, or when Apple cannot be reached. PDFs use the same pictures. Apple requires its logo to stay on its pictures: it is one small mark in the corner.`;
-  return `${crow('Basemap', `<select id="basemap" ${S.readOnly ? 'disabled' : ''}>${Object.entries(BASEMAPS).map(([v, [t]]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`, 'basemap')}
+  return `${crow('Basemap', `<select id="basemap" ${S.readOnly ? 'disabled' : ''}>${Object.entries(BASEMAPS).filter(([, d]) => d).map(([v, [t]]) => `<option value="${v}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`, 'basemap')}
     <p class="note">${note} UTM Zone ${z}${zFixed ? ', from the boreholes' : ''}.</p>${k === 'apple' && window.desktop?.appleMaps && !S.readOnly ? `<button class="btn" data-act="apple-setup">${S.apple.who ? 'Apple Maps key…' : 'Set up Apple Maps…'}</button>` : ''}
     <h4>Coordinate system</h4>${crow('Project', `<span class="crs-f"><b>EPSG:${projEpsg()}</b> <span class="note">${esc(crsName('EPSG:' + projEpsg()) || (siteOf()?.epsg ? '' : 'from the boreholes'))}</span><span class="crs-b"><button class="btn" data-act="crs-project" ${S.readOnly ? 'disabled' : ''}>Change…</button>${siteOf()?.epsg ? '<button class="btn link" data-act="crs-project-auto">From the boreholes</button>' : ''}</span></span>`)}
     ${crow('Heights', `<select data-vdatum ${S.readOnly ? 'disabled' : ''}>${[['', 'Not stated'], ['CGVD2013', 'CGVD2013 (geodetic, current)'], ['CGVD28', 'CGVD28 (older surveys)'], ['local', 'Local or assumed datum']].map(([v, l]) => `<option value="${v}" ${(siteOf()?.vdatum || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -3363,7 +3363,7 @@ const GP_CATS = [
   ['terrain', 'Terrain', '<path d="M3 19l6-9 4 5 3-4 5 8z"/>', ['Terrain']],
   ['analysis', 'Analysis', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', ['Analysis']],
   ['raster', 'Raster', '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>', ['Raster']],
-  ['open', 'Open data', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', ['Canadian open data']],
+  ['open', 'Open data', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', ['Canadian open data', 'Imagery']],
   ['coords', 'Coordinates', '<circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5"/>', ['Coordinates']],
   ['export', 'Export', '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>', ['Export']]];
 const gpCatOf = id => GP_CATS.find(c => c[3].includes(GP_TOOLS[id]?.group))?.[0] || 'analysis';
@@ -12261,6 +12261,8 @@ const BASEMAPS = {
   apple: ['Satellite (Apple Maps)', '', 20, 'Imagery © Apple Maps'],   // pictures from Apple's snapshot service, see appleSVG
   grey: ['Light grey (Esri), for printing', 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}?blankTile=false', 16, 'Basemap © Esri and contributors'],
 };
+/* one dated picture from the World Imagery Wayback archive, chosen with Find satellite imagery */
+Object.defineProperty(BASEMAPS, 'wb', { enumerable: true, get() { const w = siteOf()?.wb; return w ? ['Satellite, taken ' + w.d + ' (Esri Wayback)', 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/' + w.r + '/{z}/{y}/{x}', 19, 'Imagery © Esri, Maxar, Earthstar Geographics · World Imagery Wayback ' + w.rel + ', picture taken ' + w.d] : undefined; } });
 const basemapKey = () => BASEMAPS[siteOf()?.basemap] ? siteOf().basemap : 'imagery';
 const crsZone = () => { const m = /zone\s*(\d{1,2})/i.exec(projList().find(b => b.crs)?.crs || ''); return m ? +m[1] : siteOf()?.zone || 12; };
 const zoneOfLon = lon => Math.floor((lon + 180) / 6) + 1;
@@ -12287,7 +12289,7 @@ const tileStore = {
 /* ---------- map services (WMS, WMTS, ArcGIS, tiles) kept with the project: site.services [{ id, name, url, zmax, attr, op, off }].
    Every one is drawn as web tiles, so it lands right in the project's UTM. Pictures come through the shell, from allowed hosts only,
    and are kept on this computer once seen. ---------- */
-const BASE_HOST = /^https:\/\/(server\.arcgisonline\.com|tile\.openstreetmap\.org)\//;
+const BASE_HOST = /^https:\/\/(server\.arcgisonline\.com|tile\.openstreetmap\.org|wayback\.maptiles\.arcgis\.com)\//;
 const mercBox = (z, x, y) => { const R0 = 20037508.342789244, k = 2 * R0 / 2 ** z; return [(x * k - R0).toFixed(4), (R0 - (y + 1) * k).toFixed(4), ((x + 1) * k - R0).toFixed(4), (R0 - y * k).toFixed(4)].join(','); };
 const svcHost = u => { try { return new URL(u.replace(/\{[^}]*\}/g, '0')).hostname; } catch { return ''; } };
 const servicesOf = () => siteOf()?.services || [];
@@ -13679,6 +13681,67 @@ const gisElapsed = j => { const t = Math.round(((j.t1 || Date.now()) - j.t0) / 1
 /* the progress bar of one job: the share done when the tool reports it, else moving stripes */
 const gpBarHTML = j => `<div class="gp-bar ${j.status}${j.p > 0 ? '' : ' ind'}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(j.p * 100)}"><span style="width:${j.status === 'running' && !(j.p > 0) ? 100 : Math.round(j.p * 100)}%"></span></div>`;
 let gisTick = null;
+/* ---------- Find satellite imagery: the dated pictures Esri's World Imagery Wayback archive holds for one place. Each release of World Imagery
+   is kept; its tile map says which release a tile last changed in, so stepping back from there finds each different picture, and each
+   release's metadata says when that picture was taken, how sharp it is and where it came from. Public services, no key. ---------- */
+const WB_HOST = 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery', WB = { list: null };
+async function wbJson(u) { const r = await fetch(u); if (!r.ok) throw new Error('Esri answered ' + r.status + '.'); return r.json(); }
+async function wbReleases() {
+  if (WB.list) return WB.list; const c = await wbJson('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json');
+  return WB.list = Object.entries(c).map(([k, v]) => ({ r: +k, rel: (/(\d{4}-\d\d-\d\d)/.exec(v.itemTitle || '') || [])[1] || '', meta: v.metadataLayerUrl })).filter(x => x.rel && x.meta).sort((a, b) => b.rel.localeCompare(a.rel));
+}
+/* [{r, rel, meta, taken, res, acc, src}], newest first; z: the tile zoom compared */
+async function wbCaptures(lat, lon, z, step) {
+  const L = await wbReleases(), x = Math.floor(lon2tx(lon, z)), y = Math.floor(lat2ty(lat, z)), out = [];
+  for (let i = 0; i < L.length && out.length < 60;) {
+    const t = await wbJson(`${WB_HOST}/MapServer/tilemap/${L[i].r}/${z}/${y}/${x}`); if (!t.data?.[0]) break;   // nothing this sharp from here back
+    const k = L.findIndex(q => q.r === (t.select?.[0] ?? L[i].r)); if (k < i) break;
+    out.push({ ...L[k] }); step(out.length); i = k + 1;
+  }
+  await Promise.all(out.map(async c => { try {
+    const q = await wbJson(`${c.meta}/${23 - z}/query?f=json&where=1%3D1&geometry=${lon},${lat}&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=SRC_DATE2,SRC_RES,SRC_ACC,SRC_DESC,NICE_DESC&returnGeometry=false`);
+    const a = q.features?.[0]?.attributes; if (a) Object.assign(c, { taken: a.SRC_DATE2 ? new Date(a.SRC_DATE2).toISOString().slice(0, 10) : '', res: a.SRC_RES, acc: a.SRC_ACC, src: a.NICE_DESC || a.SRC_DESC || '' });
+  } catch {} }));
+  return out.filter((c, i) => !i || !(c.taken && c.taken === out[i - 1].taken && c.src === out[i - 1].src));   // a picture re-published (colour, seams) counts once
+}
+function imgFindPlace(prm) {
+  const z = crsZone(), p = planOf?.(), w = p?.wcs?.[0], B = projList().filter(b => b.easting != null && b.northing != null);
+  if (prm.at === 'view' && S.mv) return { e: S.mv.cx, n: S.mv.cy, what: 'the middle of the map in view', z };
+  if (w) return { e: w.e, n: w.n, what: w.name || 'the well centre', z };
+  if (B.length) return { e: B.reduce((a, b) => a + b.easting, 0) / B.length, n: B.reduce((a, b) => a + b.northing, 0) / B.length, what: 'the middle of the boreholes', z };
+  return S.mv ? { e: S.mv.cx, n: S.mv.cy, what: 'the middle of the map in view', z } : null;
+}
+const wbRes = v => v == null ? '—' : v < 1 ? Math.round(v * 100) + ' cm' : +v.toFixed(1) + ' m';
+function imgFindHTML(C, lat, lon, z) {   // one row per picture, narrow enough for the side panel
+  const cur = siteOf()?.basemap === 'wb' ? siteOf()?.wb?.r : null, tx = Math.floor(lon2tx(lon, 17)), ty = Math.floor(lat2ty(lat, 17));
+  return '<ul class="wb-t" style="list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px">' + C.map(c => '<li style="display:flex;gap:10px;align-items:center">'
+      + '<img src="' + WB_HOST + '/WMTS/1.0.0/default028mm/MapServer/tile/' + c.r + '/17/' + ty + '/' + tx + '" width="64" height="64" loading="lazy" alt="" style="flex:none;display:block;border-radius:4px;background:var(--panel-2)">'
+      + '<div style="flex:1;min-width:0"><b>' + esc(c.taken || 'Date not given') + '</b><div class="note">' + wbRes(c.res) + (c.acc && c.acc < 999 ? ', within ' + +(+c.acc).toFixed(1) + ' m' : '') + (c.src ? ' · ' + esc(c.src) : '') + '</div><div class="note">Wayback ' + esc(c.rel) + '</div></div>'
+      + (cur === c.r ? '<span class="note" style="flex:none">On the map</span>' : '<button type="button" class="btn" style="flex:none" data-wbuse="' + c.r + '" data-wbd="' + esc(c.taken || c.rel) + '" data-wbrel="' + esc(c.rel) + '">Show on map</button>') + '</li>').join('')
+    + '</ul><p class="note" style="margin-top:8px">The sharpness is the picture\'s own ground size per pixel. Back to today\'s imagery: Basemap › Satellite imagery (Esri). Imagery © Esri, Maxar, Earthstar Geographics and the providers named.</p>';
+}
+async function imgFind(k, T, prm) {
+  const P = imgFindPlace(prm); if (!P) { toast('Add a well centre or borehole coordinates, or show the place on the map.'); return; }
+  const [lat, lon] = utmToLL(P.e, P.n, P.z), z0 = +prm.detail || 18, id = 'img' + Date.now();
+  const j = { id, key: id, label: 'Satellite imagery at ' + P.what, tool: k, kind: 'hydro', status: 'running', p: .05, t0: Date.now(), msg: 'Reading the Wayback archive…', msgs: [], input: lat.toFixed(5) + ', ' + lon.toFixed(5), job: {} };
+  GIS.jobs.set(id, j); renderView(true);
+  try {
+    let C = [], z = z0;
+    for (; z >= 15 && !C.length; z--) C = await wbCaptures(lat, lon, z, n => { j.msg = n + ' picture' + (n === 1 ? '' : 's') + ' found so far…'; j.p = Math.min(.9, .1 + n * .04); if (S.gpPanel === k) renderView(true); });
+    z++; j.status = 'done'; j.p = 1; j.t1 = Date.now(); j.res = { ok: true }; j.msg = 'Done';
+    if (!C.length) j.sum = 'Esri has no picture this sharp here. Try Coarser detail.';
+    else { const best = C.reduce((a, c) => (c.res ?? 99) < (a.res ?? 99) ? c : a, C[0]);
+      j.sum = C.length + ' different picture' + (C.length === 1 ? '' : 's') + ' at ' + P.what + ' (' + lat.toFixed(5) + ', ' + lon.toFixed(5) + '), from ' + (C.at(-1).taken || C.at(-1).rel).slice(0, 4) + ' to ' + (C[0].taken || C[0].rel).slice(0, 4) + '. Sharpest: ' + wbRes(best.res) + ', taken ' + (best.taken || '?') + '.' + (z < z0 ? ' Nothing was this sharp at the detail asked, so coarser tiles were compared.' : '');
+      j.chart = imgFindHTML(C, lat, lon, z); WB.last = { C, lat, lon, z, id }; }
+  } catch (e) { j.status = 'failed'; j.t1 = Date.now(); j.msg = (e?.message || 'Esri could not be reached.') + ' Check the internet connection.'; }
+  renderView(true);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-wbuse]'); if (!b || S.readOnly) return;
+  setSite({ ...(siteOf() || {}), basemap: 'wb', wb: { r: +b.dataset.wbuse, d: b.dataset.wbd, rel: b.dataset.wbrel } });
+  const L = WB.last, j = L && GIS.jobs.get(L.id); if (j) j.chart = imgFindHTML(L.C, L.lat, L.lon, L.z);
+  toast('The basemap now shows the picture taken ' + b.dataset.wbd + '.'); renderView(true);
+});
 function gisJobsUI() {
   for (const el of document.querySelectorAll('[data-gpjob]')) { const j = [...GIS.jobs.values()].find(x => x.id === el.dataset.gpjob); if (!j) continue;
     const bar = el.querySelector('.gp-bar'); if (bar) bar.outerHTML = gpBarHTML(j);
@@ -14031,6 +14094,7 @@ const GP_TOOLS = {
   terr_profile: { group: 'Terrain', name: 'Profile along the section line', by: 'GRASS GIS r.profile', kind: 'rast', desc: 'The ground (or any layer) along the section line, as a chart with the boreholes on it, and the line on the map.', prm: [['step', 'Sample every (m)', 'auto', 'Blank: the layer\'s cell size.']] },
   terr_cutfill: { group: 'Terrain', name: 'Cut and fill volume', by: 'GRASS GIS r.mapcalc, r.univar', kind: 'rast', desc: 'How much ground lies above (cut) and below (fill) a level or a second surface, in an area or over the whole layer: for an excavation to a base level, or between ground before and after.', prm: [['level', 'Level (m)', 'mean', 'The base to cut to and fill up to, when not against a second layer.']] },
   terr_drain: { group: 'Terrain', name: 'Surface drainage (where runoff and spills go)', by: 'GRASS GIS r.watershed', kind: 'rast', desc: 'Flow directions and how much ground drains through each place, from an elevation layer; the drainage lines where enough area drains. For where a surface spill or runoff would run.', prm: [['threshold', 'Lines where at least (cells) drain', 'auto', 'Smaller: more, finer drainage lines.']] },
+  img_find: { group: 'Imagery', name: 'Find satellite imagery', by: 'Esri World Imagery Wayback', kind: 'imgfind', noGis: true, desc: 'Every dated satellite or aerial picture Esri has published for your site since 2014, newest first, with the date it was taken, its resolution and where it came from. Any of them can be the basemap, to see the site as it was. The place is sent to Esri.', prm: [['at', 'Look at', 'site', '', ['site', 'view'], { site: 'The well centre, or the middle of the boreholes', view: 'The middle of the map in view' }], ['detail', 'Detail', '18', '', ['19', '18', '17'], { 19: 'Finest (30 cm tiles): pictures sharp enough for a lease', 18: 'Fine (60 cm tiles)', 17: 'Coarser (1.2 m tiles): finds older and wider pictures' }]] },
   can_lidar: { group: 'Canadian open data', name: 'Lidar elevation (bare ground)', by: 'Natural Resources Canada, HRDEM and MRDEM', kind: 'rast', desc: 'The national lidar mosaic over your site, as an elevation layer the water and terrain tools can use. Where there is no lidar, the 30 m national model, which is too coarse for a site.', prm: [['kind', 'Surface', 'dtm', '', ['dtm', 'dsm'], { dtm: 'Bare ground', dsm: 'With trees and buildings' }], ['area', 'Area', 'bh', '', ['bh', 'view'], { bh: 'Around the boreholes', view: 'The map in view' }], ['margin', 'Margin (m)', 250, 'Around the outer boreholes.'], ['cell', 'Cell size (m)', 'auto', 'Blank: 1 m, or coarser for a large area.']] },
   can_wetland: { group: 'Canadian open data', name: 'Canadian Wetland Inventory', by: 'Natural Resources Canada, version 3A', kind: 'rast', desc: 'Mapped bogs, fens, swamps, marshes and water, 10 m, from satellite. To set beside Wetland screening and your own fieldwork.', prm: [['area', 'Area', 'bh', '', ['bh', 'view'], { bh: 'Around the boreholes', view: 'The map in view' }], ['margin', 'Margin (m)', 1000, 'Around the outer boreholes.']] },
   can_water: { group: 'Canadian open data', name: 'Surface water seen by satellite, 1984–2023', by: 'Natural Resources Canada', kind: 'rast', desc: 'How often water was seen at each place in Landsat pictures, 30 m, as published. Shows ponding that comes and goes.', prm: [['area', 'Area', 'bh', '', ['bh', 'view'], { bh: 'Around the boreholes', view: 'The map in view' }], ['margin', 'Margin (m)', 1000, 'Around the outer boreholes.']] },
@@ -14068,7 +14132,7 @@ const TOOL_SETS = {
   site: ['Site and sampling', ['gw_upgrad', 'unit_map', 'smp_dist', 'smp_thiessen', 'crs_convert']],
 };
 S.packs = { ...jsonLS('bhlog.packs', {}) };
-const CORE_TOOLS = new Set(['terr_drain']);   // in a set as well, but always there
+const CORE_TOOLS = new Set(['terr_drain', 'img_find']);   // in a set as well, but always there
 const toolOn = k => { if (CORE_TOOLS.has(k)) return true; const q = Object.keys(TOOL_SETS).filter(x => TOOL_SETS[x][1].includes(k)), w = k.startsWith('wb_'); return !q.length && !w || q.some(x => S.packs[x]) || w && !!S.packs.wbt; };
 const gpTools = () => gpAll().filter(([k]) => toolOn(k) || k === S.gpPanel);
 function gpHTML() {
@@ -14102,6 +14166,7 @@ function gpFormHTML(k, T) {
   }
   const lsel = (f, test, none) => { const ls = GIS.layers.filter(test); if (!none && !ls.some(L => L.id === g[f])) g[f] = ls[0]?.id || ''; return ls.length || none ? `<select data-gpf="${f}">${none ? `<option value="">${esc(none)}</option>` : ''}${ls.map(L => `<option value="${L.id}" ${L.id === g[f] ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}</select>` : '<span class="note">None yet: make one with a Toolbox tool first.</span>'; };
   const isGrid = L => L.kind === 'raster' && L.values && L.box, isArea = L => L.kind === 'polys';
+  if (T.kind === 'imgfind') return '<h4>Parameters</h4>' + prm + '<h4>Output</h4><p class="note">A list of the pictures, each with a small preview. Show on map makes one the basemap, on the map, plan and printed maps, with its date in the credit line.</p>';
   if (/^can_/.test(k)) return '<h4>Parameters</h4>' + prm + '<h4>Output</h4><p class="note">' + ({ can_lidar: 'An elevation layer with hillshade and contours, checked against your boreholes. Heights are CGVD2013.', can_wetland: 'A layer and its areas, with class and size in the table.', can_water: 'A layer of how often water was seen.' })[k] + ' Saved with the project, so it works offline afterwards.</p><p class="note">The corners of the area are sent to Natural Resources Canada’s servers. Contains information licensed under the Open Government Licence – Canada.</p>';
   if (/^(hyd|wet)_/.test(k)) {
     if (k === 'hyd_runoff') return '<h4>Input</h4>' + crow('Area', lsel('gA', L => isArea(L) || L.kind === 'feats' && featTypes(L).has('polygon'))) + '<h4>Parameters</h4>' + prm + '<h4>Output</h4><p class="note">The depth and volume that run off each area, in the result.</p>';
@@ -14218,6 +14283,7 @@ const gpParams = k => { const o = {}; for (const [n, , d, , opts] of GP_TOOLS[k]
 /* Run: build the job from the form, start it (it shows in the bar and the history), then act on what was ticked */
 async function gpRun() {
   const k = GP_TOOLS[S.gp.tool] ? S.gp.tool : 'grass_rst', T = GP_TOOLS[k], g = S.gp;
+  if (T.kind === 'imgfind') { await imgFind(k, T, gpParams(k)); return; }   // web services only
   if (!gisOn()) { toast('Install the GIS engines first (Settings › GIS engines).'); return; }
   if (T.kind === 'export') { await gisExport(g.p, g.d0, g.d1); renderView(true); return; }
   if (['hydro', 'area', 'prob', 'drillnext', 'volume', 'unit', 'terrain'].includes(T.kind)) { await gpHydro(k, T); return; }
