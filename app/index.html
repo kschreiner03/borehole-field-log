@@ -4506,6 +4506,11 @@ function astmSymbol(name) {
   return base + grade;
 }
 const symbolSet = () => SYMBOL_SETS[S.co.symbols] || SYMBOL_SETS.fgdc;
+/* the classification the descriptions actually use, from the layers: USCS group symbols, CSSC texture classes or both */
+function descSystem(list) {
+  const ls = list.flatMap(b => b.layers || []), uscs = ls.some(l => soilOf(l.uscs) && !soilOf(l.uscs).nonUscs), cssc = ls.some(l => /^(cssc|usda)\|/.test(l.texture || ''));
+  return cssc && !uscs ? 'CSSC texture classes' : cssc ? 'CFEM / Modified USCS and CSSC' : 'CFEM / Modified USCS';
+}
 function soilKeyLabel(code, origin) { const s = soilOf(code), og = origin && ORIGINS[origin] ? ' (' + ORIGINS[origin].toLowerCase() + ')' : '';
   if (!s) return code + og; if (s.nonUscs) return s.p.charAt(0) + s.p.slice(1).toLowerCase() + og;
   return code + ' – ' + (s.imp ? s.imp + ' ' : '') + s.p + (s.grad ? ', ' + s.grad : '') + (s.plast ? ', ' + s.plast + ' plasticity' : '') + og; }
@@ -4866,7 +4871,7 @@ function logSVG(b, W) {
   head(cD, 'Depth', `(${L})`);
   if (cE.w) head(cE, 'Elev.', `(${L})`);
   head(cG, 'Symbol', '');
-  out.push(`<text class="lbl" x="${cDs.x}" y="46">Description</text><text class="lbl2" x="${cDs.x}" y="60">CFEM / Modified USCS</text>`);
+  out.push(`<text class="lbl" x="${cDs.x}" y="46">Description</text><text class="lbl2" x="${cDs.x}" y="60">${descSystem([b])}</text>`);
   head(cSm, (b.samples || []).some(s => s.name) ? 'Sample' : 'No.', '', 'middle');
   if (cN.w) head(cN, 'N', '', 'middle');
   if (cWl.w) head(cWl, 'Standpipe', '', 'middle');
@@ -8609,7 +8614,7 @@ async function xLogSheet(wb, b, paper) {
   if (b.well?.installed) noteRow('Installation', [wellText(b), b.well.annulus.filter(a => a.top != null && a.bottom != null).map(a => `${ANNULUS[a.mat]?.name.toLowerCase() || a.mat} ${fx(a.top)}–${fx(a.bottom)} ${U}`).join('; ')].filter(Boolean).join('. ') + '.');
   if (b.csscGG) noteRow('Soil (CSSC)', csscName(b) + (b.layers.some(l => l.hz) ? '. Horizon designations per the Canadian System of Soil Classification (1998).' : '.'));
   if (b.notes) noteRow('Remarks', b.notes);
-  noteRow('Legend', `Samples: SS split spoon, ST Shelby tube, G grab, A auger, B bulk, C core. ▽ seepage while drilling, ▼ water level on completion / in standpipe, S slough. SPT N in ${NUNIT()}, field value uncorrected (ASTM D1586). w moisture content, PL/LL Atterberg limits (%), PP pocket penetrometer, Su field vane (kPa), SO4 water-soluble sulphate (%). Descriptions per CFEM (Modified USCS). Boundaries are approximate.`);
+  noteRow('Legend', `Samples: SS split spoon, ST Shelby tube, G grab, A auger, B bulk, C core. ▽ seepage while drilling, ▼ water level on completion / in standpipe, S slough. SPT N in ${NUNIT()}, field value uncorrected (ASTM D1586). w moisture content, PL/LL Atterberg limits (%), PP pocket penetrometer, Su field vane (kPa), SO4 water-soluble sulphate (%). Descriptions per ${descSystem([b]).replace('CFEM / Modified USCS', 'CFEM (Modified USCS)')}. Boundaries are approximate.`);
   rangeBorder(ws, E + 1, 1, r - 1, NC, T_(XC.black));
   ws.views = [{ state: 'frozen', ySplit: H2, showGridLines: false }];
   pageSetup(ws, false, paper, `A1:${ws.getColumn(NC).letter}${r - 1}`);
@@ -8715,7 +8720,7 @@ async function buildWorkbook() {
     // key to symbols and terms
     const nt = wb.addWorksheet('Key', { views: [{ showGridLines: false }] });
     nt.columns = [12, 10, 70].map(width => ({ width }));
-    await sheetTitle(wb, nt, 3, 'KEY TO SYMBOLS AND TERMS', `Classification: CFEM / Modified USCS · Soil symbols: ${symbolSet().name}`);
+    await sheetTitle(wb, nt, 3, 'KEY TO SYMBOLS AND TERMS', `Classification: ${descSystem(projList())} · Soil symbols: ${symbolSet().name}`);
     r = 5;
     const sec = t => { nt.mergeCells(r, 1, r, 3); put(nt, r, 1, t, { bold: true, size: 9.5, color: XC.brand }); for (let c = 1; c <= 3; c++) setB(nt, r, c, 'bottom', T_(XC.black)); r++; };
     const line = (a, txt, fill) => { put(nt, r, 1, a, { bold: true, v: 'middle' }); if (fill) nt.getCell(r, 2).fill = fill; else nt.mergeCells(r, 2, r, 3); put(nt, r, fill ? 3 : 2, txt, { v: 'middle' }); nt.getRow(r).height = Math.max(15, lines(txt, 95) * 11 + 4); for (let c = 1; c <= 3; c++) setB(nt, r, c, 'bottom', T_(XC.light)); r++; };
@@ -9642,7 +9647,7 @@ function pageSVG(b, pi, pn) {
   add('depth', 38, 'Depth', `(${U})`); if (elevW) add('elev', elevW, 'Elev.', `(${U})`); add('sym', symW, 'Symbol'); if (well && !wellRight) add('well', wellW, 'Stand-', 'pipe');
   // standpipe on the right: after the sample columns, just before the test graphs
   if (well && wellRight) RC.splice(RC.findLastIndex(c => ['sid', 'sty', 'blows', 'n'].includes(c[0])) + 1, 0, ['well', wellW, 'Stand-', 'pipe']);
-  add('desc', X1 - x - RC.reduce((a, c) => a + c[1], 0), 'SOIL DESCRIPTION', 'CFEM / Modified USCS');
+  add('desc', X1 - x - RC.reduce((a, c) => a + c[1], 0), 'SOIL DESCRIPTION', descSystem([b]));
   RC.forEach(c => add(...c));
   const C = Object.fromEntries(cols.map(c => [c.k, c]));
   // headings and scale numbers are measured so neighbouring columns never run into each other
