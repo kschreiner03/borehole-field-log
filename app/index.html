@@ -1982,7 +1982,10 @@ const LEGACY_SYM = {};
 const soilOf = code => SOILS[String(code || '').toUpperCase()] || null;
 const symLabel = (k, s) => `${k} – ${s.p}${s.plast && s.group === 'fine' && s.p !== 'PEAT' ? `, ${s.plast} plastic` : ''}${s.grad ? `, ${s.grad}` : ''}${s.imp ? `, ${s.imp}` : ''}`;
 const MOISTURE = ['', 'Dry', 'Damp', 'Moist', 'Wet', 'Saturated'];
-const COHESIVE = ['', 'Very soft', 'Soft', 'Firm', 'Stiff', 'Very stiff', 'Hard'];         // CFEM, by undrained shear strength
+const COHESIVE = ['', 'Very soft', 'Soft', 'Friable', 'Firm', 'Medium', 'Stiff', 'Very stiff', 'Hard', 'Frozen'];         // CFEM by undrained shear strength, with the soil-survey terms friable, medium and frozen
+/* field abbreviations for consistency, typed as their own word: "SiCL, St, moist" */
+const CONS_ABBR = { vs: 'Very soft', s: 'Soft', f: 'Friable', m: 'Medium', st: 'Stiff', vst: 'Very stiff', h: 'Hard', fr: 'Frozen' };
+const CONS_LABEL = Object.fromEntries(Object.entries(CONS_ABBR).map(([a, t]) => [t, `${t} (${a === 'vst' ? 'VSt' : a === 'st' ? 'St' : a.toUpperCase()})`]));
 const GRANULAR = ['', 'Very loose', 'Loose', 'Compact', 'Dense', 'Very dense'];            // CFEM, by SPT N
 const WEATHERING = ['', 'Fresh', 'Slightly weathered', 'Moderately weathered', 'Highly weathered', 'Completely weathered'];
 const stateList = code => { const g = soilOf(code)?.group; return g === 'coarse' ? GRANULAR : g === 'fine' ? COHESIVE : g === 'rock' ? WEATHERING : ['', ...COHESIVE.slice(1), ...GRANULAR.slice(1)]; };
@@ -2150,11 +2153,13 @@ function parseLayerText(text, prev) {
     if (top.length === 1) o.uscs = top[0][0];
     else { const inf = ltInfer(head, t); if (inf) { o.uscs = inf.code; o.inferred = true; head = inf.rest; mods.push(...inf.mods); } } }
   const s = soilOf(o.uscs); if (s?.p) head = head.replace(new RegExp(`\\b${s.p.replace(/[,]/g, '\\,')}\\b`, 'i'), ''); head = head.replace(/^[\s:–-]+|[\s:–-]+$/g, '');
-  if (head) parts.unshift(head);
+  const hw = head.split(' ').filter(Boolean);   // shorthand without commas: "SiC VSt wet"
+  if (hw.length > 1 && hw.every(w => CONS_ABBR[w.toLowerCase()] || MOISTURE.some(m => m && m.toLowerCase() === w.toLowerCase()))) parts.unshift(...hw); else if (head) parts.unshift(head);
   const proper = (list, x) => list.find(v => v && v.toLowerCase() === x.toLowerCase()), had = (f, x) => String(prev?.[f] || '').toLowerCase().split(/,\s*/).includes(x); let past = false;   // modifiers, grading, consistency, moisture, colour, then other features
   for (const part of parts) {
     const x = part.toLowerCase(), gr = /^(fine|medium|coarse)(?:\s*(?:to|-)\s*(fine|medium|coarse))?(?:\s+grained)?$/.exec(x);
     if (had('other', x)) { other.push(part); continue; } if (had('mods', x)) { mods.push(part); continue; }
+    const ca = CONS_ABBR[x] || (x === 'medium' && s?.group !== 'coarse' && !/sand/i.test(o.texture || '') ? 'Medium' : ''); if (ca && !o.consistency) { o.consistency = ca; past = true; continue; }   // "medium" alone on a sand is its grain size
     if (gr && !past) { mods.push(gr[2] ? `${gr[1]} to ${gr[2]} grained` : gr[1] + ' grained'); continue; }   // keeps "fine to medium grained" as written
     if (MOD_CHIPS.includes(x) && !past) { mods.push(x); continue; }
     if (OTHER_CHIPS.includes(x)) { other.push(part); continue; }
@@ -5280,7 +5285,7 @@ function layerDetail(b) {
       const cs = `<optgroup label="CSSC texture classes">${CSSC_TEX.map(([n]) => `<option value="cssc|${n}" ${!l.uscs && l.texture === 'cssc|' + n ? 'selected' : ''}>${esc(csscOptLabel(n))}</option>`).join('')}</optgroup>`;
       return `<div class="qd-row lstep" data-step="uscs">${head}<div class="lstep-b"><select ${at('uscs')} ${dis} aria-label="Soil type" style="max-width:420px">${soilOpts(l.uscs).replace('<option value="">—</option>', `<option value="">Choose the soil type…</option>${top}`)}${cs}</select></div></div>`;
     }
-    const btns = k === 'consistency' && !states.length ? '<span class="note">Pick a soil first.</span>' : (single ? qp(k, list, k === 'origin' ? ORIGINS : null) : multi(k, list)) + extra;
+    const btns = k === 'consistency' && !states.length ? '<span class="note">Pick a soil first.</span>' : (single ? qp(k, list, k === 'origin' ? ORIGINS : k === 'consistency' ? CONS_LABEL : null) : multi(k, list)) + extra;
     const tail = [showBox ? box(k, k === 'pg' && pgDefault(l) ? `from the symbol: ${pgDefault(l)}` : 'type, e.g. ' + ({ mods: 'trace mica', pg: 'well graded', colour: 'mottled orange-brown', other: 'trace coal' }[k] || '')) + (fresh ? save(k) : '') : '', k === 'consistency' && ed ? '<button class="btn link" data-act="suggest" title="Use the SPT N, pocket penetrometer or vane results inside this layer">Suggest from tests</button>' : '', k === 'origin' && ed ? '<button class="btn link" data-act="buttons">Your buttons…</button>' : ''].filter(Boolean).join('');
     return `<div class="qd-row lstep" data-step="${k}">${head}<div class="lstep-b"><div class="chips">${btns}</div>${tail ? `<div class="lstep-in">${tail}</div>` : ''}</div></div>`;
   };
