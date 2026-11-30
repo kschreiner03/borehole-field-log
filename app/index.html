@@ -2266,8 +2266,9 @@ function normalize(b) {
     const t = String(s.type || '').toUpperCase();
     s.type = SAMPLE_TYPES[t] ? t : SAMPLE_ALIAS[t] || 'SS';
     s.no ??= i + 1;
-    for (const k of ['pp', 'su', 'so4', 'ec', 'cvc', 'lel']) s[k] ??= null;
+    for (const k of ['pp', 'su', 'so4', 'cvc', 'lel']) s[k] ??= null;
   });
+  b.ecr = Array.isArray(b.ecr) ? b.ecr : [];   // EC readings at depth, dS/m
   b.well = { ...blankWell(), ...(b.well || {}) };
   b.well.annulus ||= [];
   // a well named in the borehole's own name ("BH26-2 MW26-2") moves to its Well ID, leaving the Borehole ID
@@ -3633,7 +3634,6 @@ const TIPS = {
   'water content': 'Natural water content ● with the plastic to liquid limit range ├─┤.',
   'level': 'Water levels: ▽ seepage while drilling, ▼ completion or standpipe reading.', 'gw': 'Groundwater levels.',
   'so4': 'Water-soluble sulphate, %.',
-  'ec': 'Electrical conductivity read in the field, dS/m (same as mS/cm).',
   // status
   'draft': 'Still being logged or edited. Logs print "Not for construction".',
   'for review': 'Ready for an engineer or geologist to check.',
@@ -3689,7 +3689,7 @@ function sampleFormHTML(b, i, full) {
       ${n2('w', sm.w, 'Water content w (%)')}${n2('pl', sm.pl, 'Plastic limit (%)')}${n2('ll', sm.ll, 'Liquid limit (%)')}
       ${full ? out('pi', 'Plasticity index') + out('cls', 'Lab class') : ''}
       ${n2('pp', sm.pp, 'Pocket pen. (kPa)')}${n2('su', sm.su, 'Field vane Su (kPa)')}${n2('cvc', sm.cvc, 'VOC (ppm)')}${n2('lel', sm.lel, 'LEL (%)')}
-      ${n2('so4', sm.so4, 'Sulphate SO4 (%)')}${n2('ec', sm.ec, 'EC reading (dS/m)')}${full ? out('so4c', 'CSA A23.1 class') + out('sw', 'Swell (indicative)') : ''}
+      ${n2('so4', sm.so4, 'Sulphate SO4 (%)')}${full ? out('so4c', 'CSA A23.1 class') + out('sw', 'Swell (indicative)') : ''}
       ${full ? `<div class="fld wide"><label>Grain size</label><div class="inline"><button class="btn" data-gsd="${i}">${sm.gsd?.length ? 'Edit curve' : 'Add curve'}</button><span class="out" data-calc="gsd-${i}"></span></div></div>` : ''}
       <div class="fld wide"><label for="s-${sm.id}-note">Remarks</label><input id="s-${sm.id}-note" type="text" data-sec="samples" data-i="${i}" data-k="note" value="${esc(sm.note || '')}" placeholder="e.g. 50/75 mm, wet at tip"></div>
     </div>
@@ -3760,7 +3760,7 @@ function wsDecorate(b) {
   };
   const host = (el, keys) => { if (!el) return; for (const k of keys) el.insertAdjacentHTML('beforebegin', `<div class="ws-grid" data-host="${k}">${keys.length > 1 ? `<h4>${esc(SHEETS[k].name)}</h4>` : ''}<div class="ws-gbody"></div></div>`); };
   const ls = $('#sec-layers'), lsp = ls?.querySelector('.layers-split'); host(lsp, ['layerList']);
-  const sm = document.querySelector('.ws [data-t="samples"]'), smb = sm?.querySelector('.body.lf'); host(smb, ['samples', 'tests']); fold(sm, 'samples', smb);
+  const sm = document.querySelector('.ws [data-t="samples"]'), smb = sm?.querySelector('.body.lf'); host(smb, ['samples', 'tests', 'ec']); fold(sm, 'samples', smb);
   const wt = document.querySelector('.ws [data-t="water"]'), wtl = wt?.querySelector('.lf'); host(wtl, ['water']); fold(wt, 'water', wtl);
   if (wt && b.well?.installed) wt.insertAdjacentHTML('afterend', gwSamplesHTML(b));
   wsGrids(); wsWhich();
@@ -4027,8 +4027,10 @@ const SHEETS = {
     blank: (b, prev) => ({ id: uid('s'), no: Math.max(0, ...b.samples.map(x => x.no || 0)) + 1, name: nextSampleName(prev?.name), purpose: prev?.purpose || '', depth: null, type: prev?.type || 'SS', b1: null, b2: null, b3: null, n: null, rec: null, rqd: null, w: null, pl: null, ll: null, pp: null, su: null, so4: null, note: '', lab: {}, labMeta: { lab: '', report: '', date: '' } }) },
   tests: { name: 'Field & lab tests', key: 'samples', by: 'depth', cols: [
     ['depth', 'Depth', 'depth'], ['id', 'Sample', 'calc', r => sampleId(r)], ['w', 'w (%)', 'num'], ['pl', 'PL (%)', 'num'], ['ll', 'LL (%)', 'num'], ['pi', 'PI', 'calc', r => r.ll != null && r.pl != null ? +(r.ll - r.pl).toFixed(1) : ''],
-    ['pp', 'PP (kPa)', 'num'], ['su', 'Su vane (kPa)', 'num'], ['so4', 'SO₄ (%)', 'num'], ['ec', 'EC (dS/m)', 'num'], ['cvc', 'VOC (ppm)', 'num'], ['lel', 'LEL (%)', 'num']],
+    ['pp', 'PP (kPa)', 'num'], ['su', 'Su vane (kPa)', 'num'], ['so4', 'SO₄ (%)', 'num'], ['cvc', 'VOC (ppm)', 'num'], ['lel', 'LEL (%)', 'num']],
     blank: (b, prev) => SHEETS.samples.blank(b, prev) },
+  ec: { name: 'EC readings', key: 'ecr', by: 'depth', cols: [['depth', 'Depth', 'depth'], ['v', 'EC (dS/m)', 'num'], ['note', 'Remarks', 'text']],
+    blank: (b, prev) => ({ id: uid('e'), depth: null, v: null, note: '' }) },
   water: { name: 'Water levels', key: 'water', by: 'date', cols: [
     ['date', 'Date', 'date'], ['kind', 'Reading', 'pick', () => Object.values(WATER_KINDS), WATER_KINDS], ['measured', 'Depth to water', 'depth'], ['ref', 'Measured from', 'pick', () => ['Ground surface', 'Top of standpipe'], { gs: 'Ground surface', toc: 'Top of standpipe' }],
     ['depth', 'Below ground', 'calcdepth', r => r.depth]],
@@ -4170,7 +4172,7 @@ const gridCtx = el => {
   const rows = sheetRows(sh, list), i = +el.dataset.r, j = +el.dataset.c, cols = gridCols(sh, list, t?.dataset.scope === 'one'); return { key, sh, cols, rows, i, j, row: rows[i], c: cols[j] };
 };
 function gridAddRow(b, after, sheet = S.tsheet) {
-  const sh = sheetOf(sheet), arr = b[sh.key], prev = after || [...arr].sort((x, y) => (x[sh.by] ?? 0) - (y[sh.by] ?? 0)).pop();
+  const sh = sheetOf(sheet), arr = (b[sh.key] ||= []), prev = after || [...arr].sort((x, y) => (x[sh.by] ?? 0) - (y[sh.by] ?? 0)).pop();
   const r = sh.blank(b, prev); arr.push(r); return r;
 }
 document.addEventListener('change', e => {
@@ -4569,7 +4571,7 @@ const LOG_COLS = {
   cvc: ['VOC graph (ppm, headspace)', b => (b.samples || []).some(s => s.cvc != null)],
   lab: ['Lab results graph (chosen under Graphs)', b => (b.samples || []).some(sm => Object.values(sm.lab || {}).some(r => r?.v != null))],
   so4: ['Sulphate SO4 % (PDF)', b => (b.samples || []).some(s => s.so4 != null)],
-  ec: ['EC reading dS/m', b => (b.samples || []).some(s => s.ec != null)],
+  ec: ['EC readings dS/m', b => (b.ecr || []).some(r => r.v != null && r.depth != null)],
   water: ['Water level column', b => (b.water || []).some(w => w.depth != null) || b.slough != null || !!b.gwNone],
 };
 const colOn = (b, k) => { const m = S.co.cols?.[k] || 'auto'; return m === 'on' ? true : m === 'off' ? false : LOG_COLS[k][1](b); };
@@ -4708,7 +4710,7 @@ function graphSeries() {
     cvc: ['VOC, headspace', 'ppm', 'log', s => s.cvc], lel: ['LEL (combustible gas)', '% LEL', 'lin', s => s.lel], n: ['SPT N', NUNIT(), 'lin', s => sptN(s)], n60: ['SPT N60', 'blows/0.3 m', 'lin', (s, b) => sptCorr(b, s)?.N60], n160: ['SPT (N1)60', 'blows/0.3 m', 'lin', (s, b) => sptCorr(b, s)?.N160],
     pp: ['Pocket penetrometer', 'kPa', 'lin', s => s.pp], su: ['Field vane Su', 'kPa', 'lin', s => s.su], w: ['Water content', '%', 'lin', s => s.w], ll: ['Liquid limit', '%', 'lin', s => s.ll], pl: ['Plastic limit', '%', 'lin', s => s.pl],
     pi: ['Plasticity index', '%', 'lin', s => s.ll != null && s.pl != null ? s.ll - s.pl : null], fines: ['Fines (< 0.075 mm)', '%', 'lin', s => fr(s)?.fines], gravel: ['Gravel', '%', 'lin', s => fr(s)?.gravel], sand: ['Sand', '%', 'lin', s => fr(s)?.sand], clay: ['Clay (< 0.002 mm)', '%', 'lin', s => fr(s)?.clay],
-    so4: ['Sulphate SO4', '%', 'lin', s => s.so4], ec: ['EC reading (field)', 'dS/m', 'lin', s => s.ec], rec: ['Core recovery', '%', 'lin', s => s.rec], rqd: ['RQD', '%', 'lin', s => s.rqd],
+    so4: ['Sulphate SO4', '%', 'lin', s => s.so4], rec: ['Core recovery', '%', 'lin', s => s.rec], rqd: ['RQD', '%', 'lin', s => s.rqd],
   };
   for (const p of labParamsUsed(projList())) S0['lab:' + p] = [LAB_PARAMS[p].label, LAB_PARAMS[p].unit || '', 'log', s => labVal(s, p), p];
   return S0;
@@ -4916,7 +4918,7 @@ function logSVG(b, W) {
   const npts = [], vpts = [], vType = lay('vplot');
   for (const it of sm) {
     const s = it.s, ly = it.ly, N = sptN(s), y0 = y(it.t), y1 = y(it.bt);
-    out.push(`<g><title>${esc(`${sampleId(s)} ${SAMPLE_TYPES[s.type] || s.type} at ${fu(s.depth)}${blowStr(s) ? ' · blows ' + blowStr(s) : ''}${N != null ? ' · N = ' + N : ''}${s.pp != null ? ' · PP ' + s.pp + ' kPa' : ''}${s.su != null ? ' · Su ' + s.su + ' kPa' : ''}${s.so4 != null ? ' · SO4 ' + s.so4 + '%' : ''}${s.ec != null ? ' · EC ' + s.ec + ' dS/m' : ''}${s.cvc != null ? ' · VOC ' + s.cvc + ' ppm' : ''}${s.lel != null ? ' · LEL ' + s.lel + '%' : ''}`)}</title>`);
+    out.push(`<g><title>${esc(`${sampleId(s)} ${SAMPLE_TYPES[s.type] || s.type} at ${fu(s.depth)}${blowStr(s) ? ' · blows ' + blowStr(s) : ''}${N != null ? ' · N = ' + N : ''}${s.pp != null ? ' · PP ' + s.pp + ' kPa' : ''}${s.su != null ? ' · Su ' + s.su + ' kPa' : ''}${s.so4 != null ? ' · SO4 ' + s.so4 + '%' : ''}${s.cvc != null ? ' · VOC ' + s.cvc + ' ppm' : ''}${s.lel != null ? ' · LEL ' + s.lel + '%' : ''}`)}</title>`);
     if (y1 - y0 >= 4) out.push(`<path d="M${cSm.x} ${y0}H${cN.x + cN.w}M${cSm.x} ${y1}H${cN.x + cN.w}" style="stroke:var(--line)"/>`);
     out.push(sampleGlyph(cTy.x, cTy.w, y0, y1, s.type));
     if (Math.abs(ly - it.y) > .5) out.push(`<path d="M${cSm.x + cSm.w - 2} ${ly}L${cTy.x} ${it.y}" style="stroke:var(--muted)" fill="none"/>`);
@@ -5092,12 +5094,12 @@ function editHTML(b) {
     <section class="sec" id="sec-tests">
       <header><h3>Field &amp; lab tests</h3></header>
       <div class="body"><div class="scroll-x"><table class="grid tests">
-        <thead><tr><th style="width:70px">Sample</th><th style="width:70px">Depth</th><th style="width:70px">w (%)</th><th style="width:70px">PL (%)</th><th style="width:70px">LL (%)</th><th style="width:44px">PI</th><th style="width:60px">Class</th><th style="width:80px">PP (kPa)</th><th style="width:80px">Su vane (kPa)</th><th style="width:76px">SO4 (%)</th><th style="width:76px" title="Electrical conductivity reading">EC (dS/m)</th><th style="width:86px" title="VOC, headspace">VOC (ppm)</th><th style="width:110px">CSA class</th><th style="width:70px">Swell</th><th>Grain size</th></tr></thead>
+        <thead><tr><th style="width:70px">Sample</th><th style="width:70px">Depth</th><th style="width:70px">w (%)</th><th style="width:70px">PL (%)</th><th style="width:70px">LL (%)</th><th style="width:44px">PI</th><th style="width:60px">Class</th><th style="width:80px">PP (kPa)</th><th style="width:80px">Su vane (kPa)</th><th style="width:76px">SO4 (%)</th><th style="width:86px" title="VOC, headspace">VOC (ppm)</th><th style="width:110px">CSA class</th><th style="width:70px">Swell</th><th>Grain size</th></tr></thead>
         <tbody>${(b.samples || []).map((s, i) => `<tr>
           <td data-label="Sample"><b>${esc(sampleId(s))}</b></td><td data-label="Depth" class="out">${fu(s.depth)}</td>
           ${['w', 'pl', 'll'].map(k => `<td data-label="${{ w: 'w (%)', pl: 'PL (%)', ll: 'LL (%)' }[k]}">${numIn(`t-${s.id}-${k}`, `min="0" data-sec="samples" data-i="${i}" data-k="${k}"`, s[k])}</td>`).join('')}
           <td data-label="PI" class="out" data-calc="pi-${i}"></td><td data-label="Class" class="out" data-calc="cls-${i}"></td>
-          ${['pp', 'su', 'so4', 'ec', 'cvc'].map(k => `<td data-label="${{ pp: 'PP (kPa)', su: 'Su (kPa)', so4: 'SO4 (%)', ec: 'EC (dS/m)', cvc: 'VOC (ppm)' }[k]}">${numIn(`t-${s.id}-${k}`, `min="0" data-sec="samples" data-i="${i}" data-k="${k}"`, s[k])}</td>`).join('')}
+          ${['pp', 'su', 'so4', 'cvc'].map(k => `<td data-label="${{ pp: 'PP (kPa)', su: 'Su (kPa)', so4: 'SO4 (%)', cvc: 'VOC (ppm)' }[k]}">${numIn(`t-${s.id}-${k}`, `min="0" data-sec="samples" data-i="${i}" data-k="${k}"`, s[k])}</td>`).join('')}
           <td data-label="CSA class" class="out" data-calc="so4c-${i}"></td><td data-label="Swell" class="out" data-calc="sw-${i}"></td>
           <td data-label="Grain size" class="wide"><button class="btn" data-gsd="${i}" style="min-height:28px;padding:2px 8px">${s.gsd?.length ? 'Edit curve' : 'Add curve'}</button> <span class="out" data-calc="gsd-${i}" style="white-space:nowrap"></span></td></tr>`).join('') || `<tr><td colspan="13" class="note">Add samples first.</td></tr>`}</tbody>
       </table></div><p class="note" style="margin-top:6px">Class = Modified USCS from LL and PI (A-line PI = 0.73(LL − 20); L &lt; 30, I 30–50, H &gt; 50). CSA class = CSA A23.1 Table 3 sulphate exposure. Swell = indicative from PI (after Chen 1975). PP = pocket penetrometer; Su = field vane.</p></div>
@@ -5380,7 +5382,7 @@ function onField(e) {
     const sec = t.dataset.sec, row = b[sec][+t.dataset.i], k = t.dataset.k; if (!row) return;
     let v = t.type === 'checkbox' ? t.checked : t.value;
     if (LEN_KEYS.has(k)) v = fromD(num(v));
-    else if (['n', 'no', 'rec', 'rqd', 'b1', 'b2', 'b3', 'w', 'll', 'pl', 'pp', 'su', 'so4', 'ec', 'cvc', 'lel'].includes(k)) v = num(v);
+    else if (['n', 'no', 'rec', 'rqd', 'b1', 'b2', 'b3', 'w', 'll', 'pl', 'pp', 'su', 'so4', 'cvc', 'lel'].includes(k)) v = num(v);
     if (sec === 'layers' && k === 'bottom') {
       const next = b.layers[+t.dataset.i + 1], old = row.bottom;
       if (next && (next.top == null || Math.abs(next.top - (old ?? -1)) < 1e-6)) next.top = v;
@@ -7778,7 +7780,7 @@ const ALIASES = {
   n: ['n', 'spt', 'sptn', 'nvalue'],
   rec: ['recovery', 'rec', 'tcr'], rqd: ['rqd'],
   w: ['w', 'mc', 'moisturecontent', 'watercontent', 'wc'], ll: ['ll', 'liquidlimit'], pl: ['pl', 'plasticlimit'],
-  pp: ['pp', 'pocketpen', 'pocketpenetrometer'], su: ['su', 'vane', 'fieldvane', 'cu', 'shearstrength'], so4: ['so4', 'sulphate', 'sulfate', 'solublesulphate'], ec: ['ec', 'ecdsm', 'ecreading', 'fieldec', 'conductivity', 'eccond'], cvc: ['cvc', 'vapour', 'vapor', 'vapourppm', 'headspace', 'pid', 'voc', 'vocppm', 'combustiblevapour', 'combustiblevapor', 'hydrocarbonvapour'],
+  pp: ['pp', 'pocketpen', 'pocketpenetrometer'], su: ['su', 'vane', 'fieldvane', 'cu', 'shearstrength'], so4: ['so4', 'sulphate', 'sulfate', 'solublesulphate'], cvc: ['cvc', 'vapour', 'vapor', 'vapourppm', 'headspace', 'pid', 'voc', 'vocppm', 'combustiblevapour', 'combustiblevapor', 'hydrocarbonvapour'],
   date: ['date', 'readingdate', 'drilldate', 'datedrilled', 'started', 'startdate'], dateEnd: ['enddate', 'datecompleted', 'completed', 'finished'],
   easting: ['easting', 'east', 'x', 'e'], northing: ['northing', 'north', 'y'],
   elevation: ['elevation', 'groundelevation', 'groundsurfaceelevation', 'rl', 'gl', 'elev', 'bhelev', 'surfaceelevation', 'z'],
@@ -7858,7 +7860,7 @@ function parseWorkbook(wb, fileUnit) {
         const depth = len(row, 'depth'); if (depth == null) continue;
         const t = val(row, 'type').toUpperCase().replace(/\d+$/, '');
         const s = { id: uid('s'), no: nv(row, 'no'), depth, type: SAMPLE_TYPES[t] ? t : SAMPLE_ALIAS[t] || 'SS', b1: null, b2: null, b3: null, n: nv(row, 'n'), rec: nv(row, 'rec'), rqd: nv(row, 'rqd'),
-          w: nv(row, 'w'), ll: nv(row, 'll'), pl: nv(row, 'pl'), pp: nv(row, 'pp'), su: nv(row, 'su'), so4: nv(row, 'so4'), ec: nv(row, 'ec'), cvc: nv(row, 'cvc'), lel: nv(row, 'lel'), note: val(row, 'other'),
+          w: nv(row, 'w'), ll: nv(row, 'll'), pl: nv(row, 'pl'), pp: nv(row, 'pp'), su: nv(row, 'su'), so4: nv(row, 'so4'), cvc: nv(row, 'cvc'), lel: nv(row, 'lel'), note: val(row, 'other'),
           name: val(row, 'sname'), purpose: val(row, 'purpose'), gravel: nv(row, 'gravel'), sand: nv(row, 'sand'), silt: nv(row, 'silt'), clay: nv(row, 'clay'),
           labMeta: { lab: val(row, 'labname'), report: val(row, 'labreport'), date: map.labdate ? cellDate(row[map.labdate.h]) : '' },
           lab: Object.fromEntries(labCols.map(([h, p]) => { const t = String(row[h] ?? '').trim(), v = num(t.replace(/^</, '')); return v == null ? null : [p, t.startsWith('<') ? { v, lt: true } : { v }]; }).filter(Boolean)) };
@@ -7943,7 +7945,7 @@ function commitImport() {
     if ($('#imp-merge')?.checked && p.samples.length) {
       for (const ns of p.samples) {
         const m2 = b.samples.find(x => ns.no != null && x.no === ns.no && (!ns.type || x.type === ns.type)) || b.samples.find(x => x.depth != null && ns.depth != null && Math.abs(x.depth - ns.depth) <= .15);
-        if (m2) { for (const k of ['w', 'pl', 'll', 'pp', 'su', 'so4', 'ec', 'cvc', 'lel', 'rec', 'rqd', 'gravel', 'sand', 'silt', 'clay']) if (ns[k] != null) m2[k] = ns[k]; if (ns.lab && Object.keys(ns.lab).length) m2.lab = { ...(m2.lab || {}), ...ns.lab }; } else b.samples.push(ns);
+        if (m2) { for (const k of ['w', 'pl', 'll', 'pp', 'su', 'so4', 'cvc', 'lel', 'rec', 'rqd', 'gravel', 'sand', 'silt', 'clay']) if (ns[k] != null) m2[k] = ns[k]; if (ns.lab && Object.keys(ns.lab).length) m2.lab = { ...(m2.lab || {}), ...ns.lab }; } else b.samples.push(ns);
       }
       logChange(b, 'Lab results imported'); normalize(b); store.save(b); first ||= b.id; continue;
     }
@@ -7969,7 +7971,7 @@ function dataRows(bhs, unit) {
       'Logged by': b.logger || '', 'Reviewed by': b.reviewer || '', Weather: b.weather || '', Termination: b.termination || '', [`Slough ${u}`]: c(b.slough), 'CSSC classification': [b.csscSub, b.csscGG].filter(Boolean).join(' '),
       Hammer: b.hammer || '', 'Energy ratio (%)': b.er ?? '', 'No groundwater': b.gwNone ? 'Yes' : '', Notes: b.notes || '' })),
     Layers: bhs.flatMap(b => (b.layers || []).map(l => ({ Borehole: b.name, [`From ${u}`]: c(l.top), [`To ${u}`]: c(l.bottom), Horizon: l.hz || '', Texture: texOf(l)?.name || '', Symbol: l.uscs || '', Modifiers: l.mods || '', Consistency: l.consistency || '', Moisture: l.moisture || '', Colour: l.colour || '', Other: l.other || '', Origin: ORIGINS[l.origin] || '', 'Plasticity / gradation': l.pg || '', 'Part of unit above': l.sub ? 'Yes' : '', 'Change note': l.note || '', 'Section unit': l.unit || '', Description: composeDesc(l).text }))),
-    Samples: bhs.flatMap(b => (b.samples || []).map(s => ({ Borehole: b.name, [`Depth ${u}`]: c(s.depth), Name: s.name || '', Type: s.type || '', No: s.no ?? '', 'Purpose / analyses': s.purpose || '', Blows: blowStr(s), 'SPT N': sptN(s) ?? '', 'Recovery %': s.rec ?? '', RQD: s.rqd ?? '', w: s.w ?? '', PL: s.pl ?? '', LL: s.ll ?? '', PP: s.pp ?? '', Su: s.su ?? '', SO4: s.so4 ?? '', 'EC (dS/m)': s.ec ?? '', 'VOC (ppm)': s.cvc ?? '', 'LEL (%)': s.lel ?? '',
+    Samples: bhs.flatMap(b => (b.samples || []).map(s => ({ Borehole: b.name, [`Depth ${u}`]: c(s.depth), Name: s.name || '', Type: s.type || '', No: s.no ?? '', 'Purpose / analyses': s.purpose || '', Blows: blowStr(s), 'SPT N': sptN(s) ?? '', 'Recovery %': s.rec ?? '', RQD: s.rqd ?? '', w: s.w ?? '', PL: s.pl ?? '', LL: s.ll ?? '', PP: s.pp ?? '', Su: s.su ?? '', SO4: s.so4 ?? '', 'VOC (ppm)': s.cvc ?? '', 'LEL (%)': s.lel ?? '',
       'Gravel %': s.gravel ?? '', 'Sand %': s.sand ?? '', 'Silt %': s.silt ?? '', 'Clay %': s.clay ?? '', Laboratory: s.labMeta?.lab || '', 'Lab report': s.labMeta?.report || '', 'Lab report date': s.labMeta?.date || '',
       ...Object.fromEntries(Object.entries(s.lab || {}).filter(([p, x]) => LAB_PARAMS[p] && x?.v != null).map(([p, x]) => [labCol(p), x.lt ? '<' + x.v : x.v])), Remarks: s.note || '' }))),
     Water: bhs.flatMap(b => (b.water || []).filter(w => w.depth != null).map(w => ({ Borehole: b.name, Date: w.date || '', [`Depth to water ${u}`]: c(w.depth), Type: WATER_KINDS[w.kind] || '', [`Measured ${u}`]: c(w.measured ?? w.depth), 'Measured from': w.ref === 'toc' ? 'Top of standpipe' : 'Ground surface' }))),
@@ -8408,7 +8410,7 @@ async function xLogSheet(wb, b, paper) {
   add('desc', 44, 'SOIL DESCRIPTION');
   add('sid', Math.min(16, Math.max(6.5, longestId(b) * 1.1 + 1)), 'Sample'); add('blows', 8, 'Blows / ' + (S.units === 'ft' ? '6 in' : '150 mm')); add('n', 5, 'SPT N'); if (b.er != null) add('n60', 5, 'N60');
   add('nplot', 15, `SPT N (${NUNIT()})`, 'scale'); add('aplot', 15, 'PL —●— LL   w (%)', 'scale');
-  add('w', 5, 'w (%)'); add('pp', 6, 'PP (kPa)'); add('su', 6, 'Su (kPa)'); add('so4', 6, 'SO4 (%)'); if ((b.samples || []).some(s => s.ec != null)) add('ec', 6, 'EC (dS/m)');
+  add('w', 5, 'w (%)'); add('pp', 6, 'PP (kPa)'); add('su', 6, 'Su (kPa)'); add('so4', 6, 'SO4 (%)');
   add('gw', 4.5, 'GW');
   const C = Object.fromEntries(cols.map((c, i) => [c.key, i + 1])); const NC = cols.length;
   const lw = latestWater(b);
@@ -8539,8 +8541,8 @@ async function xLogSheet(wb, b, paper) {
     put(ws, row, C.n, N, { h: 'center', v: 'middle', bold: true });
     if (C.n60) { const cc = sptCorr(b, s); put(ws, row, C.n60, cc ? Math.round(cc.N60) : null, { h: 'center', v: 'middle' }); }
     put(ws, row, C.w, s.w, { h: 'center', v: 'middle', fmt: '0.0' });
-    put(ws, row, C.pp, s.pp, { h: 'center', v: 'middle' }); put(ws, row, C.su, s.su, { h: 'center', v: 'middle' }); put(ws, row, C.so4, s.so4, { h: 'center', v: 'middle', fmt: '0.00' }); if (C.ec) put(ws, row, C.ec, s.ec, { h: 'center', v: 'middle', fmt: '0.00' });
-    for (const c of [C.sid, C.blows, C.n, C.w, C.pp, C.su, C.so4, C.ec].filter(Boolean)) { setB(ws, row, c, 'top', T_(XC.light)); setB(ws, row, c, 'bottom', T_(XC.light)); }
+    put(ws, row, C.pp, s.pp, { h: 'center', v: 'middle' }); put(ws, row, C.su, s.su, { h: 'center', v: 'middle' }); put(ws, row, C.so4, s.so4, { h: 'center', v: 'middle', fmt: '0.00' });
+    for (const c of [C.sid, C.blows, C.n, C.w, C.pp, C.su, C.so4]) { setB(ws, row, c, 'top', T_(XC.light)); setB(ws, row, c, 'bottom', T_(XC.light)); }
     plotRows.push({ y: rowTopPx[r] + ptPx(rowPt[r]) / 2, n: N, w: s.w, pl: s.pl, ll: s.ll });
   }
   const E = R0 + R;
@@ -9727,7 +9729,10 @@ function pageSVG(b, pi, pn) {
     if (s.cvc != null && C.vp && lay('vplot') !== 'bars') vpts.push({ v: s.cvc, y: yy, label: s.cvc });
     else if (s.cvc != null && C.vp) o.push(`<rect x="${C.vp.x + 5}" y="${yy - 3}" width="${Math.max(1, VX(C.vp, s.cvc, 5) - C.vp.x - 5)}" height="6" style="fill:var(--warn)" opacity=".75"/>`, VX(C.vp, s.cvc, 5) + 20 > C.vp.x + C.vp.w ? T(VX(C.vp, s.cvc, 5) - 2, yy + 2.1, s.cvc, { s: LOG_PT, w: 700, c: '#fff', a: 'end' }) : T(VX(C.vp, s.cvc, 5) + 2, yy + 2.3, s.cvc, { s: LOG_PT }));
     if (s.so4 != null && C.so4) o.push(T(C.so4.x + C.so4.w / 2, yy + 3.2, s.so4, { s: LOG_PT, a: 'middle' }));
-    if (s.ec != null && C.ec) o.push(T(C.ec.x + C.ec.w / 2, yy + 3.2, s.ec, { s: LOG_PT, a: 'middle' }));
+  }
+  if (C.ec) for (const r of (b.ecr || []).filter(r => r.v != null && r.depth != null)) {   // EC readings at their own depths, a tick at the depth
+    const yy = Y(r.depth); if (yy < by0 - 2 || yy > by1 + 2) continue;
+    o.push(line(C.ec.x, yy, C.ec.x + 3, yy, 'var(--ink)', .6), T(C.ec.x + C.ec.w / 2 + 1, yy + 3.2, r.v, { s: LOG_PT, a: 'middle' }));
   }
   for (const e of GXP) o.push(graphBody(e.c, e.G, e.g.type, Y, by0, by1, { pad: 5, r: 2.2, bh: 6, sw: 1.2, fs: LOG_PT * F, gw: .8, minH: 9 }));
   if (C.np) o.push(profileSVG(pts, NX, NX(0), lay('nplot'), { color: 'var(--accent)', r: 2.2, bh: 5, sw: 1.2 }));
