@@ -1981,7 +1981,7 @@ const SOILS = {
 const LEGACY_SYM = {};
 const soilOf = code => SOILS[String(code || '').toUpperCase()] || null;
 const symLabel = (k, s) => `${k} – ${s.p}${s.plast && s.group === 'fine' && s.p !== 'PEAT' ? `, ${s.plast} plastic` : ''}${s.grad ? `, ${s.grad}` : ''}${s.imp ? `, ${s.imp}` : ''}`;
-const MOISTURE = ['', 'Dry', 'Damp', 'Moist', 'Wet', 'Saturated'];
+const MOISTURE = ['', 'Dry', 'Damp', 'Slightly moist', 'Moist', 'Very moist', 'Wet', 'Saturated'];
 const COHESIVE = ['', 'Very soft', 'Soft', 'Friable', 'Firm', 'Medium', 'Stiff', 'Very stiff', 'Hard', 'Frozen'];         // CFEM by undrained shear strength, with the soil-survey terms friable, medium and frozen
 /* field abbreviations for consistency, typed as their own word: "SiCL, St, moist" */
 const CONS_ABBR = { vs: 'Very soft', s: 'Soft', f: 'Friable', m: 'Medium', st: 'Stiff', vst: 'Very stiff', h: 'Hard', fr: 'Frozen' };
