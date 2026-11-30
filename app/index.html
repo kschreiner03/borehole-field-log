@@ -4930,7 +4930,7 @@ function logSVG(b, W) {
     if (cE.w) out.push(`<text class="tick" x="${cE.x + cE.w - 8}" y="${Math.max(yy + 4, T + 11)}" text-anchor="end">${(toD(b.elevation) - v).toFixed(2)}</text>`);
   }
   [cD.w, cE.w ? cE.x + cE.w : null, cG.x + cG.w, cWl.w ? cWl.x + cWl.w : null, cOb.w ? cOb.x : null, cSm.x, cTy.x, cN.x, cNp.x, cSu.x, cA.x, cVp.x, cEc.w ? cEc.x : null, cLb.x, ...GX.map(e => e.c.x), cW.x].filter(v => v != null)
-    .forEach(xx => out.push(`<line x1="${xx}" x2="${xx}" y1="${[cSu.x, cA.x, cVp.x, cEc.x, cLb.x, ...GX.map(e => e.c.x)].includes(xx) && xx !== cNp.x ? 28 : T - 2}" y2="${T + H}" style="stroke:${[cSm.x, cNp.x, cSu.x, cA.x, cVp.x, cLb.x, cW.x].includes(xx) ? 'var(--muted)' : 'var(--line)'}"/>`));
+    .forEach(xx => out.push(`<line x1="${xx}" x2="${xx}" y1="${[cSu.x, cA.x, cVp.x, cEc.x, cLb.x, ...GX.map(e => e.c.x)].includes(xx) && xx !== cNp.x ? 28 : T - 2}" y2="${T + H}" style="stroke:${[cSm.x, cNp.x, cSu.x, cA.x, cVp.x, cEc.w ? cEc.x : null, cLb.x, cW.x].includes(xx) ? 'var(--muted)' : 'var(--line)'}"/>`));
   if (cEc.w) out.push(ecColSVG(cEc, b, y, T, T + H, { fs: 11, bg: 'var(--panel)', ink: 'var(--ink)', grid: 'var(--grid)', gw: 1, r: 3, bh: 8 }));
   const st = stackBlocks(layers.map((l, i) => ({ y: y(l.top), h: blocks[i].length * 14 + 6 })), T, layers.length ? y(layers[layers.length - 1].bottom) : T + H);
   layers.forEach((l, i) => {
@@ -9706,8 +9706,8 @@ function pageSVG(b, pi, pn) {
   if (C.ap) keyG(C.ap, 49 + fw('LL', 6) - 2, T(C.ap.x + 5, hy + 43.5, 'PL', { s: 6, c: 'var(--muted)' }), `<path d="M${C.ap.x + 16} ${hy + 41.5}h30M${C.ap.x + 16} ${hy + 39}v5M${C.ap.x + 46} ${hy + 39}v5" style="stroke:var(--ink)" stroke-width=".8"/><circle cx="${C.ap.x + 31}" cy="${hy + 41.5}" r="2" style="fill:var(--ink)"/>`, T(C.ap.x + 49, hy + 43.5, 'LL', { s: 6, c: 'var(--muted)' }));
   // thin dividers keep each test column's heading and scale numbers visibly its own
   tests.slice(1).forEach(c => o.push(line(c.x, hy + 18, c.x, by0, 'var(--line)', .4)));
-  if (C.vp) { keyG(C.vp, 19 + fw('headspace', 6) - 2, vapSwatch(C.vp.x + 6, hy + 38.5, 10, 5, .6), T(C.vp.x + 19, hy + 43.5, 'headspace', { s: 6, c: 'var(--muted)' })); scaleRow(C.vp, [10, 100, 1000].map(v => [VX(C.vp, v, 5), v >= 1000 ? '1k' : String(v)]), hy + 58); [10, 100, 1000].forEach(v => o.push(line(VX(C.vp, v, 5), hy + 61, VX(C.vp, v, 5), by0, 'var(--muted)', .5))); }
-  for (const [c, p, X] of [[C.np, P.n, NX], [C.sp, P.su, SX], [C.ap, P.w, AX]].filter(([c]) => c)) { scaleRow(c, p.lab.map(v => [X(v), String(v)]), hy + 58); p.lab.forEach(v => o.push(line(X(v), hy + 61, X(v), by0, 'var(--muted)', .5))); }
+  if (C.vp) { keyG(C.vp, 19 + fw('headspace', 6) - 2, vapSwatch(C.vp.x + 6, hy + 38.5, 10, 5, .6), T(C.vp.x + 19, hy + 43.5, 'headspace', { s: 6, c: 'var(--muted)' })); scaleRow(C.vp, [10, 100, 1000].map(v => [VX(C.vp, v, 5), v >= 1000 ? '1k' : String(v)]), hy + 58); [10, 100, 1000].forEach(v => o.push(line(VX(C.vp, v, 5), by0 - 3.5, VX(C.vp, v, 5), by0, 'var(--muted)', .5))); }
+  for (const [c, p, X] of [[C.np, P.n, NX], [C.sp, P.su, SX], [C.ap, P.w, AX]].filter(([c]) => c)) { scaleRow(c, p.lab.map(v => [X(v), String(v)]), hy + 58); p.lab.forEach(v => o.push(line(X(v), by0 - 3.5, X(v), by0, 'var(--muted)', .5))); }
   const LG = C.lp ? labGraphData(b, labGraphParam()) : null, LX = v => LGX(C.lp, LG.lo, LG.hi, v, 5);
   if (LG) scaleRow(C.lp, Array.from({ length: LG.hi - LG.lo + 1 }, (_, i) => 10 ** (LG.lo + i)).map(v => [LX(v), String(v >= 1000 ? (v / 1000) + 'k' : +v.toPrecision(1))]), hy + 58);
   const GXP = graphsOf().map((g, i) => ({ g, c: C['gx' + i], G: graphData(b, g) })).filter(e => e.c);
@@ -9828,7 +9828,8 @@ function pageSVG(b, pi, pn) {
   if (b.slough != null && C.gw && Y(b.slough) >= by0 && Y(b.slough) <= by1) o.push(T(C.gw.x + 10, Y(b.slough) + 3, 'S', { s: 7.5, w: 700, c: 'var(--muted)', a: 'middle' }));
   o.push('</g>');
   if (well && pi === 0 && well.stickup > 0) o.push(stickupGlyph(C.well.x, C.well.w, 10, by0, 9, well.stickup, .7));
-  for (const c of cols.slice(1)) o.push(line(c.x, ['sty', 'blows', 'n', 'sp', 'ap', 'vp', 'lp', 'so4', 'ec', 'elev', 'sym', 'desc', ...cols.filter(c => c.k.startsWith('gx')).map(c => c.k), ...(wellRight ? [] : ['well'])].includes(c.k) ? hy + 16 : hy, c.x, by1, ['sid', 'np', 'gw', ...(wellRight ? ['well'] : [])].includes(c.k) ? 'var(--ink)' : 'var(--line)', ['sid', 'np', 'gw'].includes(c.k) ? .8 : .6));
+  const GE = new Set(['sid', tests[0]?.k, 'gw', ...(wellRight ? ['well'] : [])].filter(Boolean));   // where one column group ends and the next begins
+  for (const c of cols.slice(1)) o.push(line(c.x, !GE.has(c.k) && ['sty', 'blows', 'n', 'sp', 'ap', 'vp', 'lp', 'so4', 'ec', 'elev', 'sym', 'desc', ...cols.filter(c => c.k.startsWith('gx')).map(c => c.k), ...(wellRight ? [] : ['well'])].includes(c.k) ? hy + 16 : hy, c.x, by1, GE.has(c.k) ? 'var(--ink)' : 'var(--line)', GE.has(c.k) ? .8 : .6));
   o.push(`<rect x="${M}" y="${hy}" width="${W - 2 * M}" height="${by1 - hy}" fill="none" style="stroke:var(--ink)" stroke-width="1"/>`, line(M, by0, X1, by0, 'var(--ink)', .8));
   // footer: notes, legend, sign-off
   const fy = by1;
