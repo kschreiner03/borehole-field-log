@@ -3251,9 +3251,9 @@ function projMeta(name) {
 const CLS_SYS = { '': 'Not set: read each line as typed', uscs: 'CFEM / Modified USCS group symbols', cssc: 'CSSC texture classes', both: 'CSSC texture classes with USCS group symbols', astm: 'ASTM D2487 group names', bs: 'BS 5930', aashto: 'AASHTO' };
 const CLS_SHORT = { uscs: 'USCS', cssc: 'CSSC', both: 'CSSC + USCS', astm: 'ASTM D2487', bs: 'BS 5930', aashto: 'AASHTO' };
 const projCls = (name = curProj()) => projMeta(name).cls;
-/* what the soil lists offer in a classification: its own names, and the soils every system logs (topsoil, fill, peat, bedrock) */
+/* what the soil lists offer in a classification: its own names only (a layer's current soil stays listed, so it is not lost) */
 const clsTexOk = (k, sys = projCls()) => !sys || (sys === 'uscs' ? k === 'cfem' : sys === 'both' ? k === 'cssc' : k === sys);
-const clsSymOk = (k, sys = projCls()) => !sys || sys === 'uscs' || sys === 'both' || !!SOILS[k]?.nonUscs || k === 'PT';
+const clsSymOk = (k, sys = projCls()) => !sys || sys === 'uscs' || sys === 'both';
 const clsSelect = (id, v, dis = '') => `<select id="${id}"${dis}>${Object.entries(CLS_SYS).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 /* after the classification changes: the layers whose typed text now reads as another soil, shown, then read again if the person agrees */
 function clsReread(nm) {
