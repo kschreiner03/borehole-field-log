@@ -2270,6 +2270,7 @@ function normalize(b) {
     for (const k of ['pp', 'su', 'so4', 'cvc', 'lel']) s[k] ??= null;
   });
   b.ecr = Array.isArray(b.ecr) ? b.ecr : [];   // EC readings at depth, dS/m
+  b.vocr = Array.isArray(b.vocr) ? b.vocr : [];   // VOC readings at depth, ppm, besides any VOC on samples
   b.well = { ...blankWell(), ...(b.well || {}) };
   b.well.annulus ||= [];
   // a well named in the borehole's own name ("BH26-2 MW26-2") moves to its Well ID, leaving the Borehole ID
@@ -3762,7 +3763,7 @@ function wsDecorate(b) {
   };
   const host = (el, keys) => { if (!el) return; for (const k of keys) el.insertAdjacentHTML('beforebegin', `<div class="ws-grid" data-host="${k}">${keys.length > 1 ? `<h4>${esc(SHEETS[k].name)}</h4>` : ''}<div class="ws-gbody"></div></div>`); };
   const ls = $('#sec-layers'), lsp = ls?.querySelector('.layers-split'); host(lsp, ['layerList']);
-  const sm = document.querySelector('.ws [data-t="samples"]'), smb = sm?.querySelector('.body.lf'); host(smb, ['samples', 'tests', 'ec']); fold(sm, 'samples', smb);
+  const sm = document.querySelector('.ws [data-t="samples"]'), smb = sm?.querySelector('.body.lf'); host(smb, ['samples', 'tests', 'ec', 'voc']); fold(sm, 'samples', smb);
   const wt = document.querySelector('.ws [data-t="water"]'), wtl = wt?.querySelector('.lf'); host(wtl, ['water']); fold(wt, 'water', wtl);
   const ob = document.querySelector('.ws [data-t="notes"]'), obl = ob?.querySelector('.body.lf'); host(obl, ['obs']); fold(ob, 'obs', obl);   // every observation in one table
   if (wt && b.well?.installed) wt.insertAdjacentHTML('afterend', gwSamplesHTML(b));
@@ -4034,6 +4035,8 @@ const SHEETS = {
     blank: (b, prev) => SHEETS.samples.blank(b, prev) },
   ec: { name: 'EC readings', key: 'ecr', by: 'depth', cols: [['depth', 'Depth', 'depth'], ['v', 'EC (dS/m)', 'num'], ['note', 'Remarks', 'text']],
     blank: (b, prev) => ({ id: uid('e'), depth: null, v: null, note: '' }) },
+  voc: { name: 'VOC readings', key: 'vocr', by: 'depth', cols: [['depth', 'Depth', 'depth'], ['v', 'VOC (ppm)', 'num'], ['note', 'Remarks', 'text']],
+    blank: (b, prev) => ({ id: uid('v'), depth: null, v: null, note: '' }) },
   obs: { name: 'Observations', key: 'events', by: 'depth', cols: [['depth', 'From', 'depth'], ['to', 'To', 'depth'], ['kind', 'Observation', 'pick', () => OBS_KINDS], ['level', 'Strength', 'pick', () => OBS_LEVELS], ['text', 'Note', 'text'], ['time', 'Time', 'text']],
     blank: (b, prev) => ({ id: uid('e'), time: qlNow(), depth: prev?.to ?? prev?.depth ?? null, to: null, kind: '', level: '', text: '' }) },
   water: { name: 'Water levels', key: 'water', by: 'date', cols: [
@@ -4611,7 +4614,7 @@ const LOG_COLS = {
   su: ['Shear strength graph (pocket pen., vane)', b => (b.samples || []).some(s => s.pp != null || s.su != null)],
   w: ['Water content and Atterberg limits graph', b => (b.samples || []).some(s => s.w != null || s.ll != null || s.pl != null)],
   obs: ['Observations column', b => (b.events || []).some(e => (e.layer || e.depth != null) && obsLabel(e))],
-  cvc: ['VOC graph (ppm, headspace)', b => (b.samples || []).some(s => s.cvc != null)],
+  cvc: ['VOC graph (ppm, headspace and readings)', b => (b.samples || []).some(s => s.cvc != null) || vocRows(b).length > 0],
   lab: ['Lab results graph (chosen under Graphs)', b => (b.samples || []).some(sm => Object.values(sm.lab || {}).some(r => r?.v != null))],
   so4: ['Sulphate SO4 % (PDF)', b => (b.samples || []).some(s => s.so4 != null)],
   ec: ['EC readings dS/m', b => (b.ecr || []).some(r => r.v != null && r.depth != null)],
@@ -4644,6 +4647,8 @@ function stickupGlyph(cx, cw, pw, gy, h, su, sc = 1) {
 const vapSwatch = (x, y, w, h, sc = 1) => { const t = lay('vplot'), m = y + h / 2, r = 2.6 * sc, cx = x + w / 2, dot = `M${cx - r} ${m}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
   // one shape each, so the key reads as a single symbol
   return t === 'line' ? `<path d="M${x} ${m}h${w}${dot}" style="fill:var(--warn);stroke:var(--warn)" stroke-width="${1.4 * sc}"/>` : t === 'points' ? `<path d="${dot}" style="fill:var(--warn)"/>` : `<rect x="${x}" y="${y}" width="${w}" height="${h}" style="fill:var(--warn)" opacity=".75"/>`; };
+/* VOC readings taken at their own depths (the VOC readings grid), drawn in the VOC graph with the samples' headspace VOC */
+const vocRows = b => (b.vocr || []).filter(r => r.v != null && r.depth != null && isFinite(+r.v)).sort((a, c) => a.depth - c.depth);
 const VX = (c, v, pad = 7) => c.x + pad + Math.log10(Math.max(1, Math.min(v, 1e4))) / 4 * (c.w - 2 * pad);
 /* sample type graphic in the sample column: SS split spoon open box with diagonal, ST tube solid, C core with centre line, J jar a filled lid,
    B bag a tie (cross), G grab a dot, A auger cuttings an open box; very short samples a small hatched square */
@@ -4771,7 +4776,7 @@ function logLegendItems(b) {
   if (sm.some(s => s.su != null)) items.push({ sw: (x, y, w, h) => `<rect x="${x + w / 2 - 3.5}" y="${y + h / 2 - 3.5}" width="7" height="7" style="fill:var(--ink)"/>`, t: 'Field vane Su' });
   if (sm.some(s => s.w != null)) items.push({ sw: (x, y, w, h) => `<path d="M${x + 2} ${y + h / 2}H${x + w - 2}M${x + 2} ${y + h / 2 - 3}v6M${x + w - 2} ${y + h / 2 - 3}v6" style="stroke:var(--ink)"/><circle cx="${x + w / 2}" cy="${y + h / 2}" r="2.6" style="fill:var(--ink)"/>`, t: 'Water content, PL–LL' });
   if (sm.some(s => s.so4 != null)) items.push({ sw: (x, y, w, h) => `<text x="${x + w / 2}" y="${y + h - 2}" text-anchor="middle" style="font:700 6.5px Arial,sans-serif;fill:var(--ink)">SO4</text>`, t: 'Water-soluble sulphate (%)' });
-  if (sm.some(s => s.cvc != null)) items.push({ sw: (x, y, w, h) => vapSwatch(x + 2, y + h / 2 - 3, w - 6, 6), t: 'VOC, headspace (ppm)' });
+  if (sm.some(s => s.cvc != null) || vocRows(b).length) items.push({ sw: (x, y, w, h) => vapSwatch(x + 2, y + h / 2 - 3, w - 6, 6), t: vocRows(b).length ? 'VOC (ppm)' : 'VOC, headspace (ppm)' });
   const p = colOn(b, 'lab') && labGraphParam();
   if (p) { items.push({ sw: (x, y, w, h) => `<rect x="${x + 2}" y="${y + h / 2 - 3}" width="${w - 6}" height="6" style="fill:#f6a868"/>`, t: `${LAB_PARAMS[p].label} below guideline` }, { sw: (x, y, w, h) => `<rect x="${x + 2}" y="${y + h / 2 - 3}" width="${w - 6}" height="6" style="fill:#d4533f"/>`, t: 'Exceeds guideline' }, { sw: (x, y, w, h) => `<circle cx="${x + w / 2}" cy="${y + h / 2}" r="3" style="fill:#fff;stroke:#a8743a" stroke-width="1.2"/>`, t: 'Not detected (< detection limit)' }); }
   return items;
@@ -4923,7 +4928,7 @@ function logSVG(b, W) {
   if (cSu.w) out.push(`<text class="lbl" x="${cSu.x + cSu.w / 2}" y="40" text-anchor="middle">Shear strength (kPa)</text><path d="M${cSu.x + 16} 54l4-7 4 7z" ${ink}/>${key(cSu.x + 27, 54)}PP</text><rect x="${cSu.x + 60}" y="47.5" width="6.5" height="6.5" ${ink}/>${key(cSu.x + 70, 54)}Vane</text>`);
   if (cA.w) out.push(`<text class="lbl" x="${cA.x + cA.w / 2}" y="40" text-anchor="middle">Water content (%)</text>${key(cA.x + 18, 54)}PL</text><path d="M${cA.x + 36} 50.5h40M${cA.x + 36} 47v7M${cA.x + 76} 47v7" style="stroke:var(--ink)" stroke-width="1.2"/><circle cx="${cA.x + 56}" cy="50.5" r="3" ${ink}/>${key(cA.x + 80, 54)}LL</text>`);
   if (cVp.w) {
-    out.push(`<text class="lbl" x="${cVp.x + cVp.w / 2}" y="40" text-anchor="middle">VOC (ppm)</text>${vapSwatch(cVp.x + 22, 47, 16, 7)}${key(cVp.x + 42, 54)}headspace, log</text>`);
+    out.push(`<text class="lbl" x="${cVp.x + cVp.w / 2}" y="40" text-anchor="middle">VOC (ppm)</text>${vapSwatch(cVp.x + 22, 47, 16, 7)}${key(cVp.x + 42, 54)}${vocRows(b).length ? 'field, log' : 'headspace, log'}</text>`);
     [10, 100, 1000].forEach(v => out.push(`<text class="tick" x="${VX(cVp, v)}" y="${T - 10}" text-anchor="middle">${v >= 1000 ? '1k' : v}</text><line x1="${VX(cVp, v)}" x2="${VX(cVp, v)}" y1="${T - 6}" y2="${T - 2}" style="stroke:var(--muted)"/>`));
     [1, 10, 100, 1000, 1e4].forEach(v => { for (let m = 2; m <= 9 && v < 1e4; m++) out.push(`<line x1="${VX(cVp, v * m)}" x2="${VX(cVp, v * m)}" y1="${T}" y2="${T + H}" style="stroke:var(--grid)" stroke-width=".6"/>`); out.push(`<line x1="${VX(cVp, v)}" x2="${VX(cVp, v)}" y1="${T}" y2="${T + H}" style="stroke:var(--grid)" stroke-width="1.2"/>`); });
   }
@@ -5027,6 +5032,10 @@ function logSVG(b, W) {
     extra = Math.max(extra, ly + 14 - (T + H), y1 + 4 - (T + H));
   }
   out.push(profileSVG(npts, NX, NX(0), lay('nplot'), { color: 'var(--accent)', r: 3, bh: 8 }));
+  if (cVp.w) for (const r of vocRows(b)) { const yy = y(r.depth), v = +r.v;
+    if (vType !== 'bars') vpts.push({ v, y: yy, label: v });
+    else out.push(`<g><title>VOC reading ${v} ppm at ${esc(fu(r.depth))}</title><rect x="${cVp.x + 7}" y="${yy - 4.5}" width="${Math.max(1.5, VX(cVp, v) - cVp.x - 7)}" height="9" style="fill:var(--warn)" opacity=".75"/><text class="tick" x="${Math.min(VX(cVp, v) + 3, cVp.x + cVp.w - 2)}" y="${yy + 4}"${VX(cVp, v) + 34 > cVp.x + cVp.w ? ' text-anchor="end"' : ''}>${v}</text></g>`); }
+  vpts.sort((a, c) => a.y - c.y);
   if (vpts.length) out.push(profileSVG(vpts, v => VX(cVp, v), VX(cVp, 1), vType, { color: 'var(--warn)', r: 3.2, labels: true, fs: LOG_PX, xmax: cVp.x + cVp.w - 2 }));
   for (const e of GX) out.push(graphBody(e.c, e.G, e.g.type, y, T, T + H, { fs: LOG_PX }));
   if (LG) { const fill = p => p.lt ? '#a8743a' : p.hot ? '#d4533f' : '#f6a868', lt = lay('lplot'), det = LG.pts.filter(p => !p.lt || lt !== 'bars');
@@ -9884,6 +9893,10 @@ function pageSVG(b, pi, pn) {
   if (C.ec) o.push(ecColSVG(C.ec, b, Y, by0, by1, { fs: LOG_PT * F, bg: '#fff', ink: 'var(--ink)', grid: 'var(--grid)', gw: .8, r: 2.2, bh: 5 }));
   for (const e of GXP) o.push(graphBody(e.c, e.G, e.g.type, Y, by0, by1, { pad: 5, r: 2.2, bh: 6, sw: 1.2, fs: LOG_PT * F, gw: .8, minH: 9 }));
   if (C.np) o.push(profileSVG(pts, NX, NX(0), lay('nplot'), { color: 'var(--accent)', r: 2.2, bh: 5, sw: 1.2 }));
+  if (C.vp) for (const r of vocRows(b)) { const yy = Y(r.depth), v = +r.v; if (yy < by0 - 2 || yy > by1 + 2) continue;
+    if (lay('vplot') !== 'bars') vpts.push({ v, y: yy, label: v });
+    else o.push(`<rect x="${C.vp.x + 5}" y="${yy - 3}" width="${Math.max(1, VX(C.vp, v, 5) - C.vp.x - 5)}" height="6" style="fill:var(--warn)" opacity=".75"/>`, T(Math.min(VX(C.vp, v, 5) + 2, C.vp.x + C.vp.w - 2), yy + 2.1, v, { s: LOG_PT, a: VX(C.vp, v, 5) + 20 > C.vp.x + C.vp.w ? 'end' : 'start' })); }
+  vpts.sort((a, c) => a.y - c.y);
   if (vpts.length) o.push(profileSVG(vpts, v => VX(C.vp, v, 5), VX(C.vp, 1, 5), lay('vplot'), { color: 'var(--warn)', r: 2.2, sw: 1.2, labels: true, fs: LOG_PT * F, xmax: C.vp.x + C.vp.w - 2 }));
   if (LG) { const fill = q => q.lt ? '#a8743a' : q.hot ? '#d4533f' : '#f6a868', lt = lay('lplot'), det = LG.pts.filter(q => !q.lt || lt !== 'bars');
     o.push(profileSVG(det.map(q => ({ y: Y(q.depth), v: q.v, lt: q.lt, fill: fill(q), label: q.label })), LX, C.lp.x + 5, lt, { color: '#d4533f', r: 2.2, bh: 6, sw: 1.2, labels: true, fs: LOG_PT * F }));

@@ -184,6 +184,7 @@ The tests table holds water content, plastic and liquid limits (PI and the lab c
 ### 3.8 EC readings and observations
 
 - **EC readings (dS/m):** their own table under Samples, each with a depth and a remark. They draw in the log's EC column, in a style you choose (section 4.2).
+- **VOC readings (ppm):** their own table under Samples too, for a reading taken at a depth without bagging a sample. They draw in the log's VOC graph together with the samples' headspace VOC. VOC entered on a sample works as before, and the VOC map, cross-section and highest-reading tables still use sample VOC only.
 - **Observations:** odour, staining, sheen, free product, seepage, caving, cobbles, roots, fill debris, hard drilling and other notes, each with a strength (slight, moderate, strong). Tie one to a layer, or give it its own depths. The **Observations** table lists them all for editing.
 - **Drilling note** (Boreholes menu) records a timed note while drilling.
 

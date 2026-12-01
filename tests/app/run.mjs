@@ -52,6 +52,34 @@ app.whenReady().then(async () => {
     expect(JSON.stringify(r.layers) === JSON.stringify([[0, 0.3, 'TOP'], [0.3, 1.2, 'CL']]), 'layers: ' + JSON.stringify(r.layers));
   });
 
+  await check('VOC readings at their own depths: own grid under Samples, drawn on the log with sample VOC, the VOC map unchanged', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadDlExample(); await w(300);
+      const b = sortedList().find(x => /Dawn Lake/.test(x.project) && x.samples.some(s => s.cvc != null)); S.sel = b.id;
+      const vmap = () => vapourMapSVG(620, 440).replace(/(id="|#)(mf|rs)[a-z0-9]+/g, '$1');   // each drawing names its clip paths afresh
+      const sampleVoc = b.samples.map(s => s.cvc).join(), mapBefore = vmap(), maxBefore = vapourMax(b)?.cvc;
+      S.dtab = 'samples'; goTab('edit'); await w(300);
+      const grid = !!document.querySelector('.dgrid[data-sheet="voc"]'), add = document.querySelector('[data-gadd="voc"]'); add?.click(); await w(250);
+      const added = (cur().vocr || []).length;
+      b.vocr = [{ id: 'v1', depth: 2.25, v: 9871, note: '' }, { id: 'v2', depth: 0.4, v: 3.7, note: 'PID' }];
+      const has = t => t.includes('>9871<') && t.includes('>3.7<'), log = logSVG(b, 1100), pdf = pageSVG(b, 0, 1);
+      /* a line through the VOC points runs down the hole: its y values never go back up */
+      const line = (log.match(/<path d="(M[^"]+)" fill="none" style="stroke:var\\(--warn\\)"/) || [])[1] || '', ys = [...line.matchAll(/[ML][\\d.]+ ([\\d.]+)/g)].map(m => +m[1]);
+      const lone = blankBorehole('V-1'); lone.vocr = [{ id: 'v3', depth: 1, v: 50, note: '' }];
+      return { grid, added, log: has(log), pdf: has(pdf), down: ys.length > 2 && ys.every((y, i) => !i || y >= ys[i - 1]), auto: colOn(lone, 'cvc'), noneAuto: colOn(blankBorehole('V-2'), 'cvc'),
+        normal: Array.isArray(normalize(structuredClone({ ...blankBorehole('V-3'), vocr: undefined })).vocr ?? null),
+        samples: b.samples.map(s => s.cvc).join() === sampleVoc, map: vmap() === mapBefore, max: vapourMax(b)?.cvc === maxBefore };
+    })()`);
+    expect(r.grid, 'no VOC readings grid under Samples');
+    expect(r.added === 1, 'Add row did not add a VOC reading: ' + r.added);
+    expect(r.log && r.pdf, 'readings missing from the log: screen ' + r.log + ', PDF ' + r.pdf);
+    expect(r.down, 'the VOC line does not run in depth order with the readings in it');
+    expect(r.auto && !r.noneAuto, 'the VOC column does not turn on by itself for readings: ' + JSON.stringify(r));
+    expect(r.normal, 'older boreholes do not get an empty reading list');
+    expect(r.samples, 'sample VOC changed');
+    expect(r.map && r.max, 'the VOC map changed: map same ' + r.map + ', highest reading same ' + r.max);
+  });
+
   await check('a click straight after typing in a grid is not lost: nothing moves while the button is held', async run => {
     const r = await run(`(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
