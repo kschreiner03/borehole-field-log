@@ -716,7 +716,7 @@ table.sum th, table.hist th { background: var(--panel-2); }
 .lf-form { min-width: 0; display: grid; gap: 12px; }
 .qd-row.lstep { align-items: start; }
 .lstep.lfold { align-items: center; padding: 2px 0; border-bottom: 1px solid var(--grid); }
-.lfold-v { display: flex; gap: 12px; align-items: center; justify-content: space-between; width: 100%; border: 0; background: none; padding: 5px 4px; text-align: left; cursor: pointer; font: inherit; color: var(--ink); border-radius: var(--r-sm); }
+.lfold-v { display: flex; gap: 10px; align-items: baseline; justify-content: flex-start; width: 100%; border: 0; background: none; padding: 5px 4px; text-align: left; cursor: pointer; font: inherit; color: var(--ink); border-radius: var(--r-sm); }
 .lfold-v:hover:not(:disabled) { background: var(--hover); } .lfold-v:disabled { cursor: default; }
 .lfold-v .val { font-weight: 600; } .lfold-v .edit { color: var(--accent); font-size: 12.5px; flex: none; }
 .lstep-n.ok { background: #3c8c5a; }
@@ -728,7 +728,7 @@ table.sum th, table.hist th { background: var(--panel-2); }
 .lstep-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .lstep-in input { max-width: 360px; flex: 1 1 220px; } .lstep-in select { max-width: 260px; }
 .lmenu-pop .btn { text-decoration: none; padding: 6px 10px; } .lmenu-pop .btn:hover { background: var(--hover); }
-table.lsamp-t { min-width: 0; } table.lsamp-t td { padding: 3px 4px; } table.lsamp-t input, table.lsamp-t select { width: 100%; min-width: 64px; }
+table.lsamp-t { min-width: 0; } table.lsamp-t td { padding: 3px 4px; } table.lsamp-t input, table.lsamp-t select { width: 100%; min-width: 64px; } table.lsamp-t select { min-width: 150px; }
 details.lmenu { position: relative; }
 details.lmenu > summary { list-style: none; cursor: pointer; padding: 2px 10px; }
 details.lmenu > summary::-webkit-details-marker { display: none; }
@@ -873,7 +873,7 @@ details.lmenu > summary::-webkit-details-marker { display: none; }
 .dgrid td.del { width: 34px; text-align: center; }
 .dgrid tbody tr:hover td, .dgrid tbody tr:hover th.bh { background-color: var(--sel); }
 .dgrid tbody tr:hover td.bad { background: #f9d9d5; }
-.qd { display: grid; gap: 8px; margin: 10px 0 12px; }
+.qd { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 2px 20px; margin: 0 0 12px; } .qd > .lstep:not(.lfold) { grid-column: 1 / -1; }
 .qd .preview { margin: 0 0 4px; }
 .qd-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; align-items: start; }
 .qd-l { font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 6px; }
@@ -1270,6 +1270,7 @@ table.sum td, table.sum th, .lgrid td, .lgrid th { border-color: var(--rule); pa
 .ws-log .ws-col { flex: 1 1 auto; overflow: auto; border: 0; padding: 8px 4px 16px 8px; }
 .ws-col [data-qli] { cursor: pointer; }
 .ws-col [data-qli]:hover rect:first-child { fill: var(--hover); }
+.ws-col [data-qli].on > rect:first-child { fill: var(--sel); } .ws-col .lsel-bar { fill: var(--accent); }
 .ws-grid { margin-bottom: 12px; }
 .ws-grid h4 { margin: 0 0 4px; font: 600 12px var(--f-body); color: var(--muted); }
 .ws-grid .dgrid-wrap { max-height: 46vh; }
@@ -1675,8 +1676,14 @@ body.side-off .shell { --sidebar-width: 0px; } body.side-off .side { display: no
 .ctl-gb .cmp-pageset, .ctl-gb .cmp-props { display: flex; flex-direction: column; gap: 8px; position: static; max-height: none; overflow: visible; }
 .ctl-gb .cmp-pageset .cmp-zoom { display: flex; align-items: center; gap: 6px; }
 /* typing layers on the log page */
-.lt-box { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); } .lt-box label, .lt-new label { font: 600 12.5px var(--f-body); }
+.lt-box { display: flex; flex-direction: column; gap: 4px; margin-bottom: 0; padding-bottom: 10px; border-bottom: 1px solid var(--rule); } .lt-box label, .lt-new label { font: 600 12.5px var(--f-body); }
 .lt-box input, .lt-new input { width: 100%; font: 13px var(--f-mono, monospace); } .lt-box .note { margin: 0; font-size: 12px; }
+.copyl { display: grid; gap: 1px; max-height: 60vh; overflow-y: auto; overflow-x: hidden; } .copyl h4 { margin: 10px 0 2px; font: 600 12.5px var(--f-body); } .copyl h4:first-child { margin-top: 0; }
+.copyl-b { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 5px 6px; font: inherit; color: var(--ink); border-radius: var(--r-sm); cursor: pointer; } .copyl-b:hover, .copyl-b:focus-visible { background: var(--hover); } .copyl-d { color: var(--muted); font-variant-numeric: tabular-nums; }
+#lt-read .ltm-line { display: block; font: 13px var(--f-mono, monospace); line-height: 1.9; color: var(--ink); white-space: pre-wrap; } #lt-read .lt-sys { display: block; color: var(--warn); } #lt-read .lt-sum { display: block; }
+.ltm { border-bottom: 2px solid transparent; } .ltm-depth { border-color: #8a96a1; } .ltm-hz, .ltm-origin { border-color: #b07a2a; } .ltm-soil { border-color: #2f6db3; } .ltm-mods, .ltm-pg { border-color: #7d9fd0; } .ltm-consistency { border-color: #3c8c5a; } .ltm-moisture { border-color: #2a9d9a; } .ltm-colour { border-color: #a0522d; } .ltm-other { border-color: #8a6bb0; }
+.ltm-unknown { border-color: #c98a00; background: rgba(214, 150, 0, .2); border-radius: 2px; }
+.lt-sug { display: flex; flex-wrap: wrap; gap: 4px; } .lt-sug:empty { display: none; } .lt-sug button { border: 1px solid var(--btn-line, var(--line)); background: var(--surface, var(--panel)); color: var(--ink); border-radius: var(--r-sm); padding: 1px 8px; font: 12.5px var(--f-mono, monospace); cursor: pointer; } .lt-sug button:first-child { border-color: var(--accent); } .lt-sug button:hover { background: var(--hover); }
 .lt-new { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; margin: 0 0 8px; } .lt-new .note { grid-column: 2; font-size: 12px; min-height: 1em; }
 #lt-inline { position: absolute; z-index: 40; padding: 6px 8px; font: 13px/1.35 var(--f-body); color: var(--ink); background: var(--surface); border: 2px solid var(--accent); border-radius: var(--r-sm); box-shadow: 0 6px 18px rgba(16, 24, 40, .18); resize: vertical; }
 .bh-views { margin-right: 10px; } .bh-views button { white-space: nowrap; }
@@ -2122,14 +2129,14 @@ function ltInfer(head, all) {
 }
 /* a soil name from one of the naming lists ("silty SAND", "Sandy loam", "Silty sand with gravel"): the layer's own system first,
    then the one the project uses most, then CFEM, ASTM, BS 5930, CSSC, AASHTO. A bare SAND, CLAY… is left to the group symbol. */
-function ltTexture(head, prev) {
+function ltTexture(head, prev, sys = '') {
   const h = head.replace(/\s+/g, ' ').trim().toLowerCase(), cands = [h, h.replace(/\s*\([^)]*\)\s*$/, '')]; if (!h || /^(sand|gravel|silt|clay)$/.test(cands[1]) || Object.values(SOILS).some(v => v.p && v.p.toLowerCase() === cands[1])) return '';   // TOPSOIL, PEAT, FILL… are soil types of their own
   const count = {}; for (const b of projList()) for (const l of b.layers || []) { const k = (l.texture || '').split('|')[0]; if (TEXTURES[k]) count[k] = (count[k] || 0) + 1; }
-  const order = [...new Set([prev?.texture?.split('|')[0], ...Object.keys(count).sort((a, c) => count[c] - count[a]), 'cfem', 'astm', 'bs', 'cssc', 'aashto'])].filter(k => TEXTURES[k]);
+  const order = [...new Set([sys === 'both' ? 'cssc' : sys, prev?.texture?.split('|')[0], ...Object.keys(count).sort((a, c) => count[c] - count[a]), 'cfem', 'astm', 'bs', 'cssc', 'aashto'])].filter(k => TEXTURES[k] && !(sys === 'uscs' && (k === 'cssc' || k === 'usda')));
   for (const k of order) for (const c of cands) { const n = TEXTURES[k].list.find(x => x.toLowerCase() === c); if (n) return `${k}|${n}`; }
   return '';
 }
-function parseLayerText(text, prev) {
+function parseLayerText(text, prev, sys = projCls()) {
   let t = String(text || '').replace(/\s+/g, ' ').trim(); const o = { uscs: '', mods: '', consistency: '', moisture: '', colour: '', origin: '', other: '', hz: '' }, mods = [], other = [];
   const toM = (v, u) => u ? (/^f/i.test(u) || u === "'" ? v / FT : v) : fromD(v);
   const dm = /^(\d+(?:\.\d+)?)\s*(m|ft|')?\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*(m\b|ft\b|')?[\s,:]*/i.exec(t);
@@ -2139,16 +2146,17 @@ function parseLayerText(text, prev) {
   const tag = /\s*\((FILL|LACUSTRINE|ALLUVIUM|TILL|GLACIOFLUVIAL|AEOLIAN)\)\s*$/i.exec(t); if (tag) { o.origin = Object.keys(ORIGIN_TAG).find(k => ORIGIN_TAG[k] === tag[1].toUpperCase()); t = t.slice(0, tag.index); }
   const hz = /^((?:II|III|IV)?[A-Za-z][a-z]{0,4}\d?)\s+horizon:?\s*/.exec(t); if (hz) { o.hz = hz[1]; t = t.slice(hz[0].length); }
   let cssc = '';   // a CSSC class by its code: "SiCL, moist", "SILTY CLAY LOAM (SiCL)", or "(SiCL, CL)" with a group symbol
-  for (const m of t.matchAll(/\(\s*([A-Za-z]{1,4})\s*(?:[,;]\s*([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)\s*)?\)/g)) { const n = csscCode(m[1]); if (n) { cssc = n; t = t.replace(m[0], m[2] ? `(${m[2]})` : ''); break; } }
+  const noCssc = ['uscs', 'astm', 'bs', 'aashto'].includes(sys), force = sys === 'cssc';   // a CSSC project reads CL and SC as CSSC; a USCS one never reads CSSC codes
+  if (!noCssc) for (const m of t.matchAll(/\(\s*([A-Za-z]{1,4})\s*(?:[,;]\s*([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)\s*)?\)/g)) { const n = csscCode(m[1]); if (n) { cssc = n; t = t.replace(m[0], m[2] ? `(${m[2]})` : ''); break; } }
   const parts = t.split(/[,;]/).map(x => x.trim()).filter(Boolean); let head = parts.shift() || '';
-  if (!cssc) { const w = /^([A-Za-z]{1,4})(?=[\s:]|$)/.exec(head)?.[1], n = csscCode(w); if (n) { cssc = n; head = head.slice(w.length).trim(); } }
+  if (!cssc && !noCssc) { const w = /^([A-Za-z]{1,4})(?=[\s:]|$)/.exec(head)?.[1], n = csscCode(w, force); if (n) { cssc = n; head = head.slice(w.length).trim(); } }
   if (cssc) head = head.replace(new RegExp(`^\\s*${cssc}\\b`, 'i'), '').trim();
   // the soil: a group symbol in brackets ("SAND (SP)"), else as the head's first word ("SP sand"), else the longest soil name in the head that means one symbol
   const isCode = x => SOILS[x.toUpperCase()] && x.length <= 5;
   let code = /\(([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)\)/.exec(head)?.[1], first = /^([A-Za-z]{1,4}(?:-[A-Za-z]{2})?)(?=[\s:]|$)/.exec(head)?.[1];
   if (code && isCode(code)) head = head.replace(`(${code})`, ''); else if (first && isCode(first) && (first === first.toUpperCase() || head.trim().split(' ').length <= 3)) { code = first; head = head.slice(first.length); } else code = null;
   if (code) o.uscs = code.toUpperCase();
-  const tex = cssc ? '' : ltTexture(head, prev);
+  const tex = cssc ? '' : ltTexture(head, prev, sys);
   if (cssc) o.texture = 'cssc|' + cssc;
   else if (tex) { o.texture = tex; if (!o.uscs && !/^(cssc|usda)\|/.test(tex)) { const inf = ltInfer(tex.slice(tex.indexOf('|') + 1).replace(/\s*\(.*$/, ''), t); if (inf) { o.uscs = inf.code; o.inferred = true; } } head = ''; }
   else if (!code) { const hits = Object.entries(SOILS).filter(([, v]) => v.p && new RegExp(`\\b${v.p.replace(/[,]/g, '\\,')}\\b`, 'i').test(head)), long = Math.max(0, ...hits.map(([, v]) => v.p.length)), top = hits.filter(([, v]) => v.p.length === long);
@@ -2174,9 +2182,59 @@ function parseLayerText(text, prev) {
   }
   if (mods.length === 1 && s?.imp && mods[0] === s.imp && !had('mods', s.imp)) mods.length = 0;   // "silty" alone on SM is the soil's own word
   o.mods = mods.join(', '); o.other = other.join(', ');
+  if ((sys === 'cssc' || sys === 'both') && !/^(cssc|usda)\|/.test(o.texture || '') && o.uscs && !o.inferred && !soilOf(o.uscs)?.nonUscs) o.sysNote = sys === 'cssc' ? `${o.uscs} is a USCS group symbol: this project uses CSSC texture classes.` : `No CSSC texture class: this project uses CSSC classes with USCS symbols, e.g. SiCL (${o.uscs}).`;
   return o;
 }
 const LT_KEYS = ['uscs', 'mods', 'consistency', 'moisture', 'colour', 'origin', 'other', 'hz'];
+/* the typed line again, each part underlined in the colour of what it became; a word neither the app nor this project has used is shaded, to catch a typo */
+const LTM_T = { depth: 'Depths', hz: 'Horizon', soil: 'Soil', mods: 'Modifiers', pg: 'Plasticity or gradation', consistency: 'Consistency', moisture: 'Moisture', colour: 'Colour', other: 'Other features', origin: 'Origin', unknown: 'A word the app and this project have not used: check the spelling' };
+const LT_GLUE = 'and with to of some trace little few occasional frequent numerous in at below above a the very slightly highly extremely fine medium coarse grained sized pieces piece layers layer lenses lens seams seam inclusions inclusion nodules nodule laminated laminations fragments fragment';
+function ltWords() {
+  const v = new Set(LT_GLUE.split(' ')), add = t => String(t || '').toLowerCase().match(/[a-z]+/g)?.forEach(w => v.add(w));
+  [...MOD_CHIPS, ...OTHER_CHIPS, ...COHESIVE, ...GRANULAR, ...WEATHERING, ...MOISTURE, ...QUICK_COLOURS, ...Object.values(ORIGINS), LT_CW.replace(/\|/g, ' '), 'dark light pale reddish greyish grayish yellowish', ...Object.values(SOILS).map(x => x.p)].forEach(add);
+  for (const k of ['mods', 'other', 'colour', 'pg']) myButtons(k, []).forEach(add);
+  for (const b of projList()) for (const l of b.layers || []) ['mods', 'other', 'colour', 'pg'].forEach(k => add(l[k]));
+  return v;
+}
+function ltMarks(text, q) {
+  let t = String(text || ''); const out = [], W = ltWords(), has = (v, x) => splitTerms(v).some(y => y.toLowerCase() === x);
+  const put = (k, x) => { x = x.trim(); if (x) out.push(`<span class="ltm ltm-${k}" data-ltk="${k}" title="${esc(LTM_T[k])}">${esc(x)}</span>`); };
+  const dm = /^\s*\d+(?:\.\d+)?\s*(?:m|ft|')?\s*(?:-|–|to)\s*\d+(?:\.\d+)?\s*(?:m\b|ft\b|')?[\s,:]*/i.exec(t); if (dm) { put('depth', dm[0].replace(/[\s,:]+$/, '')); t = t.slice(dm[0].length); }
+  const hz = /^((?:II|III|IV)?[A-Za-z][a-z]{0,4}\d?)\s+horizon:?\s*/.exec(t); if (hz) { put('hz', hz[0].replace(/[:\s]+$/, '')); t = t.slice(hz[0].length); }
+  const tag = /\s*\((FILL|LACUSTRINE|ALLUVIUM|TILL|GLACIOFLUVIAL|AEOLIAN)\)\s*$/i.exec(t); if (tag) t = t.slice(0, tag.index);
+  t.split(/[,;]/).forEach((part, j) => {
+    const x = part.trim(), lx = x.toLowerCase(); if (!x) return;
+    const odd = lx.match(/[a-z]+/g)?.some(w => w.length > 2 && !W.has(w));
+    if (j === 0) return put('soil', x);
+    if (q.consistency && (lx === q.consistency.toLowerCase() || CONS_ABBR[lx] === q.consistency)) return put('consistency', x);
+    if (q.moisture && lx === q.moisture.toLowerCase()) return put('moisture', x);
+    if (q.colour && lx === q.colour.toLowerCase()) return put('colour', x);
+    if (q.origin && (lx === q.origin || lx === (ORIGINS[q.origin] || '').toLowerCase())) return put('origin', x);
+    if (has(q.mods, lx)) return put(odd ? 'unknown' : 'mods', x);
+    if (has(q.other, lx)) return put(odd ? 'unknown' : 'other', x);
+    put(odd ? 'unknown' : 'pg', x);
+  });
+  if (tag) put('origin', tag[0]);
+  return out.join('<span aria-hidden="true">, </span>');
+}
+/* what the word being typed could be: a soil in the project's classification at the start, else the project's own words */
+function ltSuggest(t) {
+  const v = t.value, c = t.selectionStart ?? v.length, before = v.slice(0, c);
+  const dm = /^\s*\d+(?:\.\d+)?\s*(?:m|ft|')?\s*(?:-|–|to)\s*\d+(?:\.\d+)?\s*(?:m\b|ft\b|')?[\s,:]*/i.exec(before), rest = dm ? before.slice(dm[0].length) : before;
+  const seg = rest.split(/[,;]/), head = seg.length === 1, frag = seg[seg.length - 1].replace(/^\s+/, ''), lf = frag.toLowerCase();
+  if (!frag || /\d/.test(frag) || (head && /\s/.test(frag)) || (!head && frag.length < 2)) return { frag, list: [] };
+  const sys = projCls(), cs = CSSC_TEX.flatMap(([n, a]) => [a, n]), us = Object.keys(SOILS);
+  const pool = head ? (sys === 'cssc' ? cs : sys === 'both' ? [...cs, ...us] : sys === 'uscs' ? us : TEXTURES[sys] ? TEXTURES[sys].list : [])
+    : [...COHESIVE, ...GRANULAR, ...MOISTURE, ...QUICK_COLOURS, ...MOD_CHIPS, ...OTHER_CHIPS, ...projList().flatMap(b => (b.layers || []).flatMap(l => ['mods', 'other', 'colour'].flatMap(k => splitTerms(l[k]))))].map(x => x.toLowerCase());
+  return { frag, list: [...new Set(pool.filter(Boolean))].filter(x => x.toLowerCase().startsWith(lf) && x.toLowerCase() !== lf).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, 6) };
+}
+function ltSugShow(t) { const el = $('#lt-sug'); if (!el) return; const { list } = ltSuggest(t); el.innerHTML = list.map((x, i) => `<button type="button" data-ltsug="${esc(x)}" tabindex="-1" title="${i ? 'Click to use' : 'Tab or click to use'}">${esc(x)}</button>`).join(''); }
+function ltSugTake(t, val) {
+  const c = t.selectionStart ?? t.value.length, { frag } = ltSuggest(t), pre = t.value.slice(0, c - frag.length);
+  t.value = pre + val + t.value.slice(c); const p = pre.length + val.length; t.setSelectionRange(p, p); t.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.addEventListener('mousedown', e => { const b = e.target.closest?.('[data-ltsug]'), t = $('#lt-type'); if (!b || !t) return; e.preventDefault(); ltSugTake(t, b.dataset.ltsug); t.focus(); });
+function ltReadHTML(text, l) { const q = parseLayerText(text, l); if (q.error) return esc(q.error); return `<span class="ltm-line">${ltMarks(text, q)}</span>${q.sysNote ? `<span class="lt-sys">${esc(q.sysNote)}</span>` : ''}<span class="lt-sum">Reads as: ${esc(ltRead(text, l))}</span>`; }
 /* the text shown for typing: the layer's description as the log prints it, depths in the display unit */
 const ltDesc = l => { const c = composeDesc(l); return c.name || c.body ? c.text : ''; };   // the texture name is read back as typed
 const layerText = l => `${l.top != null && l.bottom != null ? `${fx(l.top)}-${fx(l.bottom)} ` : ''}${ltDesc(l)}`;
@@ -2226,9 +2284,11 @@ addEventListener('resize', () => { const ta = $('#lt-inline'); if (ta) ltInlineD
 document.addEventListener('keydown', e => {
   const t = e.target; if (!t?.id?.startsWith?.('lt-') || e.isComposing) return;
   if (t.id === 'lt-inline' && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); ltInlineDone(t, false); return; }
+  if (t.id === 'lt-type' && e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { const s = ltSuggest(t); if (s.list.length) { e.preventDefault(); ltSugTake(t, s.list[0]); } return; }
+  if (t.id === 'lt-type' && e.key === 'Escape' && $('#lt-sug')?.innerHTML) { e.preventDefault(); e.stopImmediatePropagation(); $('#lt-sug').innerHTML = ''; return; }
   if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const b = cur(); if (!editable(b)) return;
   if (t.id === 'lt-inline') { ltInlineDone(t, true); return; }
-  if (t.id === 'lt-type') { const l = b.layers[+t.dataset.ltl]; if (!l) return; const err = ltApply(b, l, t.value); if (err) { $('#lt-read').textContent = err; return; } ltShow(b, l); $('#lt-type')?.focus(); return; }
+  if (t.id === 'lt-type') { const l = b.layers[+t.dataset.ltl]; if (!l) return; const err = ltApply(b, l, t.value); if (err) { e.stopImmediatePropagation(); $('#lt-read').textContent = err; return; } ltShow(b, l); $('#lt-type')?.focus(); return; }
   if (t.id === 'lt-new' && t.value.trim()) {
     const q = parseLayerText(t.value), bot = Math.max(0, ...b.layers.map(l => l.bottom ?? 0)), top = q.top ?? bot, bottom = q.bottom ?? top + fromD(S.units === 'ft' ? 2 : .5), note = $('#lt-new-read');
     const empty = b.layers.find(l => !l.uscs && !l.texture && l.bottom == null), l = empty || newLayer(top); if (!empty) b.layers.push(l);
@@ -2237,7 +2297,19 @@ document.addEventListener('keydown', e => {
     t.value = ''; note.textContent = `Added layer ${b.layers.indexOf(l) + 1}: ${fx(l.top)}–${fu(l.bottom)}. Type the next one.`; ltShow(b, l); t.focus();
   }
 });
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'lt-type') $('#lt-read').textContent = 'Reads as: ' + ltRead(t.value, cur()?.layers[+t.dataset.ltl]); if (t.id === 'lt-new') $('#lt-new-read').textContent = t.value.trim() ? 'Reads as: ' + ltRead(t.value) : ''; });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'lt-type') { $('#lt-read').innerHTML = ltReadHTML(t.value, cur()?.layers[+t.dataset.ltl]); ltSugShow(t); } if (t.id === 'lt-new') $('#lt-new-read').textContent = t.value.trim() ? 'Reads as: ' + ltRead(t.value) : ''; });
+/* Alt+↑ / Alt+↓ on the Soil page: the layer above or below, with a changed typed line applied first */
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || S.tab !== 'edit' || S.dtab !== 'soil') return;
+  const t = e.target; if (t?.tagName === 'SELECT' || t?.id === 'lt-inline' || !$('#overlay')?.hidden) return;
+  const b = cur(); if (!b?.layers?.length) return; e.preventDefault();
+  const typed = t?.id === 'lt-type', l = b.layers[S.layer];
+  if (typed && l && editable(b) && t.value.trim() !== layerText(l).trim()) { const err = ltApply(b, l, t.value); if (err) { $('#lt-read').textContent = err; return; } wsSoon(); }
+  const now = b.layers.indexOf(l), i = Math.max(0, Math.min(b.layers.length - 1, (now < 0 ? S.layer : now) + (e.key === 'ArrowDown' ? 1 : -1)));
+  if (i !== S.layer) { S.layer = -1; wsPickLayer(i); }
+  if (typed) { const n = $('#lt-type'); n?.focus(); n?.setSelectionRange(n.value.length, n.value.length); }
+  else if (t?.closest?.('.dgrid')) { const ix = sheetRows(WS_SHEETS.layerList, [b]).findIndex(x => x.r === b.layers[i]), el = document.querySelector(`.ws .dgrid[data-sheet="layerList"] input[data-r="${ix}"][data-c="1"]`); el?.focus(); el?.select(); }
+});
 function newLayer(top) { return { id: uid('l'), top, bottom: null, hz: '', uscs: '', mods: '', consistency: '', moisture: '', colour: '', other: '', origin: '' }; }
 /* the next borehole name in a project: numbered from that project's boreholes only, following its own BH series ("BH26-07" → "BH26-08"); BH01 for the first */
 function nextName(project = (cur() || projList()[0])?.project || '') {
@@ -3171,7 +3243,22 @@ document.addEventListener('dragend', () => { tocDrag = null; tocDropClear(); });
 function projRecs() { return { ...(S.site?.projects || (S.site?.img ? { '*': S.site } : {})) }; }
 function projMeta(name) {
   const r = S.site?.projects?.[name]?.meta || {}, b0 = sortedList().find(b => (b.project || '') === name) || {};
-  return { id: r.id || '', created: r.created || '', archived: !!r.archived, notes: r.notes || '', projNo: r.projNo ?? b0.projNo ?? '', client: r.client ?? b0.client ?? '', location: r.location ?? b0.location ?? '' };
+  return { id: r.id || '', created: r.created || '', archived: !!r.archived, notes: r.notes || '', cls: CLS_SYS[r.cls] ? r.cls : '', projNo: r.projNo ?? b0.projNo ?? '', client: r.client ?? b0.client ?? '', location: r.location ?? b0.location ?? '' };
+}
+/* the soil classification a project is logged in: typed codes are read in it (CL is clay loam in CSSC, lean clay in USCS), suggestions come
+   from it and the checker asks for it. Not set: each line is read as typed, as before */
+const CLS_SYS = { '': 'Not set: read each line as typed', uscs: 'CFEM / Modified USCS group symbols', cssc: 'CSSC texture classes', both: 'CSSC texture classes with USCS group symbols', astm: 'ASTM D2487 group names', bs: 'BS 5930', aashto: 'AASHTO' };
+const CLS_SHORT = { uscs: 'USCS', cssc: 'CSSC', both: 'CSSC + USCS', astm: 'ASTM D2487', bs: 'BS 5930', aashto: 'AASHTO' };
+const projCls = (name = curProj()) => projMeta(name).cls;
+const clsSelect = (id, v, dis = '') => `<select id="${id}"${dis}>${Object.entries(CLS_SYS).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+/* after the classification changes: the layers whose typed text now reads as another soil, shown, then read again if the person agrees */
+function clsReread(nm) {
+  const tn = t => t ? t.split('|')[1] : '', ch = [];
+  for (const b of sortedList()) if ((b.project || '') === nm && editable(b)) for (const l of b.layers) { if (!ltDesc(l)) continue; const t = layerText(l), q = parseLayerText(t, l); if (!q.error && !q.depthOnly && ((q.uscs || '') !== (l.uscs || '') || (q.texture || '') !== (l.texture || ''))) ch.push([b, l, t, q]); }
+  if (!ch.length) return 0;
+  const ex = ch.slice(0, 4).map(([b, l, , q]) => `${b.name} ${fx(l.top)}–${fx(l.bottom)}: ${[l.uscs, tn(l.texture)].filter(Boolean).join(', ') || '—'} → ${[q.uscs, tn(q.texture)].filter(Boolean).join(', ')}`).join('\n');
+  if (!confirm(`${ch.length} layer${ch.length === 1 ? '' : 's'} read as another soil in ${CLS_SYS[projCls(nm)]}:\n${ex}${ch.length > 4 ? '\n…' : ''}\n\nRead ${ch.length === 1 ? 'it' : 'them'} again with the new classification?`)) return 0;
+  for (const [b, l, t] of ch) ltApply(b, l, t); return ch.length;
 }
 function setProjMeta(name, patch) {
   const P = projRecs(), base = P[name] || (P['*'] ? structuredClone(P['*']) : {});
@@ -3253,6 +3340,7 @@ function openProjDetails(name) {
     + '<div class="fld"><label for="pd-no">' + esc(S.co.projLabel || 'Project No.') + '</label><input id="pd-no" type="text" value="' + esc(m.projNo) + '"' + ed + '></div>'
     + '<div class="fld"><label for="pd-client">Client</label><input id="pd-client" type="text" value="' + esc(m.client) + '"' + ed + '></div>'
     + '<div class="fld wide"><label for="pd-loc">Location</label><input id="pd-loc" type="text" value="' + esc(m.location) + '"' + ed + '></div>'
+    + '<div class="fld wide"><label for="pd-cls">Soil classification</label>' + clsSelect('pd-cls', m.cls, S.readOnly ? ' disabled' : '') + '<span class="note">Typed soil codes are read in this system, and the checker asks for it.</span></div>'
     + '<div class="fld wide"><label for="pd-guide">Guideline source</label><input id="pd-guide" type="text" value="' + esc(site.guideSrc || '') + '" placeholder="e.g. Alberta Tier 1, fine-grained, residential/parkland"' + ed + '></div>'
     + '<div class="fld wide"><label for="pd-notes">Notes</label><textarea id="pd-notes" rows="3"' + ed + '>' + esc(m.notes) + '</textarea></div></div>'
     + '<p class="note" style="margin:0">Coordinate system: <b>EPSG:' + projEpsg() + '</b> ' + esc(crsName('EPSG:' + projEpsg()) || '') + ' <button class="btn link" data-act="crs-project"' + (S.readOnly ? ' disabled' : '') + '>Change…</button></p>'
@@ -3264,9 +3352,9 @@ async function saveProjDetails() {
   if (S.readOnly) return; const old = S._pdName, nm = $('#pd-name').value.trim(), v = id => $(id).value.trim();
   if (!nm) { $('#pd-name').classList.add('bad'); return; }
   if (nm !== old && projNames().includes(nm)) { $('#pd-name').classList.add('bad'); toast('There is already a project called ' + nm + '.'); return; }
-  const patch = { projNo: v('#pd-no'), client: v('#pd-client'), location: v('#pd-loc'), notes: $('#pd-notes').value.trim() }, guide = v('#pd-guide');
+  const patch = { projNo: v('#pd-no'), client: v('#pd-client'), location: v('#pd-loc'), notes: $('#pd-notes').value.trim(), cls: $('#pd-cls')?.value ?? projCls(old) }, guide = v('#pd-guide'), clsWas = projCls(old);
   closeOverlay(); if (nm !== old) await renameProject(old, nm);
-  setProjMeta(nm, patch); if ((siteOf()?.guideSrc || '') !== guide) setSite({ ...(siteOf() || {}), guideSrc: guide }, nm);
+  setProjMeta(nm, patch); if (patch.cls && patch.cls !== clsWas) clsReread(nm); if ((siteOf()?.guideSrc || '') !== guide) setSite({ ...(siteOf() || {}), guideSrc: guide }, nm);
   let n = 0; for (const b of sortedList()) if ((b.project || '') === nm && editable(b) && ['projNo', 'client', 'location'].some(k => (b[k] || '') !== patch[k])) { b.projNo = patch.projNo; b.client = patch.client; b.location = patch.location; logChange(b, 'Project details changed'); store.save(b); n++; }
   S.formStale = true; render(); toast((nm !== old ? 'Renamed to ' + nm + '. ' : '') + 'Project details saved' + (n ? ', and ' + n + ' log' + (n === 1 ? '' : 's') + ' updated' : '') + '.');
 }
@@ -3490,7 +3578,8 @@ function openNewProject() {
       <div class="fld wide"><label for="np-name">Project name</label><input id="np-name" type="text" placeholder="e.g. Phase II ESA, 08-12-049-02 W4M"></div>
       <div class="fld"><label for="np-no">${esc(S.co.projLabel || 'Project No.')}</label><input id="np-no" type="text"></div>
       <div class="fld"><label for="np-client">Client</label><input id="np-client" type="text"></div>
-      <div class="fld wide"><label for="np-loc">Location</label><input id="np-loc" type="text" placeholder="e.g. LSD 08-12-049-02 W4M"></div></div>
+      <div class="fld wide"><label for="np-loc">Location</label><input id="np-loc" type="text" placeholder="e.g. LSD 08-12-049-02 W4M"></div>
+      <div class="fld wide"><label for="np-cls">Soil classification</label>${clsSelect('np-cls', CLS_SYS[lsGet('bhlog.lastCls')] ? lsGet('bhlog.lastCls') : '')}</div></div>
     <label class="check"><input type="checkbox" id="np-first" checked> Add the first borehole now (BH01)</label><p class="note" style="margin:0">Boreholes you add copy these details. Change them later in Project details.</p>`,
     `<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="np-save">Create project</button>`);
   $('#np-name').focus();
@@ -3783,7 +3872,7 @@ function wsMarkLayer() {
 function wsPickLayer(i) {
   const b = cur(); if (!b || i < 0 || !b.layers[i]) return;
   if (i !== S.layer) { S.layer = i; const d = $('#ldetail'); if (d) d.innerHTML = layerDetail(b); markIssues(b); }
-  wsMarkLayer(); wsWhich();
+  wsMarkLayer(); wsWhich(); wsLog();
 }
 /* clicking anywhere on a layer's row selects it */
 document.addEventListener('click', e => {
@@ -3800,7 +3889,7 @@ function wsWhich() {
 /* the live log: the guided-logging column, drawn without any entry in progress */
 function wsLog() {
   const el = $('#ws-col'), b = cur(); if (!el || !b) return;
-  const keep = S.ql; S.ql = { tab: 'view' };
+  const keep = S.ql; S.ql = { tab: 'view', sel: S.layer };
   try { el.innerHTML = qlColSVG(b, Math.max(260, el.clientWidth - 16)); } finally { S.ql = keep; }
 }
 let wsT;
@@ -4390,7 +4479,7 @@ const CSSC_ABBR = Object.fromEntries(CSSC_TEX);
 /* the main class of a sand-size subclass (Fine sandy loam → Sandy loam), for its pattern and soil kinds */
 const csscBase = n => /^loamy .*sand$/i.test(n) ? 'Loamy sand' : /^(coarse|fine|very fine) sandy loam$/i.test(n) ? 'Sandy loam' : /^(coarse|fine|very fine) sand$/i.test(n) ? 'Sand' : n;
 /* a CSSC class from its abbreviation as typed (SiCL, sicl, LFS). CL and SC stay USCS group symbols. */
-const csscCode = w => { if (!w || SOILS[w.toUpperCase()]) return ''; const e = CSSC_TEX.find(([, a]) => a === w) || (w.length > 1 ? CSSC_TEX.find(([, a]) => a.toLowerCase() === w.toLowerCase()) : null); return e ? e[0] : ''; };
+const csscCode = (w, force) => { if (!w || (!force && SOILS[w.toUpperCase()])) return ''; const e = CSSC_TEX.find(([, a]) => a === w) || (w.length > 1 ? CSSC_TEX.find(([, a]) => a.toLowerCase() === w.toLowerCase()) : null); return e ? e[0] : ''; };
 const csscOptLabel = n => CSSC_ABBR[n] ? `${CSSC_ABBR[n]} – ${n}` : n;
 const texOptLabel = (k, n) => k === 'cssc' ? csscOptLabel(n) : k === 'aashto' ? `${n} – ${TEXTURES.aashto.desc[n]}` : n;
 /* every soil name as 'system|name' → a label that starts with the name, for the layers table */
@@ -5395,8 +5484,8 @@ function layerDetail(b) {
     return `<div class="qd-row lstep" data-step="${k}">${head}<div class="lstep-b"><div class="chips">${btns}</div>${tail ? `<div class="lstep-in">${tail}</div>` : ''}</div></div>`;
   };
   const menu = ed ? `<details class="lmenu"><summary class="btn" aria-label="More layer actions" title="More layer actions">⋯</summary><span class="lmenu-pop">${[['l-insert', 'Insert a layer above'], ['l-dup', 'Duplicate'], ['l-split', 'Split in two'], ['l-up', 'Move up'], ['l-down', 'Move down'], ['l-del', 'Delete layer']].map(([a, t]) => `<button type="button" class="btn link${a === 'l-del' ? ' danger' : ''}" data-act="${a}">${t}</button>`).join('')}</span></details>` : '';
-  return `<div style="display:flex;align-items:center;gap:8px"><b>Layer ${i + 1}</b><span class="note">${l.top != null || l.bottom != null ? `${fx(l.top)}–${fx(l.bottom)} ${L}` : 'Edits apply immediately'}</span><span class="sp" style="flex:1"></span>${i > 0 && ed ? '<button class="btn link" data-act="same-above">Same as layer above</button>' : ''}${menu}</div>
-    <div class="lt-box"><label for="lt-type">Type the layer</label><input id="lt-type" data-ltl="${i}" value="${esc(layerText(l))}" autocomplete="off" spellcheck="false" placeholder="1.2-3.5 SP fine to medium grained, trace silt, compact, moist, brown" ${dis}><p class="note" id="lt-read">${ed ? 'Type the whole layer and press Enter, or use the steps below. Words it doesn\'t know go to other features.' : ''}</p></div>
+  return `<div style="display:flex;align-items:center;gap:8px"><b>Layer ${i + 1}</b><span class="note">${l.top != null || l.bottom != null ? `${fx(l.top)}–${fx(l.bottom)} ${L}` : 'Edits apply immediately'}</span><span class="sp" style="flex:1"></span>${i > 0 && ed ? '<button class="btn link" data-act="same-above">Same as layer above</button>' : ''}${ed && projList().some(x => x !== b && (x.layers || []).some(y => y.uscs || y.texture)) ? '<button class="btn link" data-act="l-copyfrom" title="Copy the description of a layer logged in another borehole of this project; this layer keeps its depths">Same as another borehole…</button>' : ''}${menu}</div>
+    <div class="lt-box"><label for="lt-type">Type the layer</label><input id="lt-type" data-ltl="${i}" value="${esc(layerText(l))}" autocomplete="off" spellcheck="false" placeholder="1.2-3.5 SP fine to medium grained, trace silt, compact, moist, brown" ${dis}><div class="lt-sug" id="lt-sug" aria-label="Suggestions"></div><p class="note" id="lt-read">${ed ? 'Type the whole layer and press Enter, or use the steps below. Tab takes a suggestion; Alt+↑ and Alt+↓ move between layers. Words it doesn\'t know go to other features.' : ''}</p></div>
     <div class="fields qd-depth">
       ${fld(`From (${L})`, numIn('ld-top', at('top').replace('id="ld-top" ', ''), f(l.top, 3)))}
       ${fld(`To (${L})`, numIn('ld-bottom', at('bottom').replace('id="ld-bottom" ', ''), f(l.bottom, 3)))}
@@ -5553,10 +5642,31 @@ function checkLog(b) {
   b.samples.forEach(s => { if (s.depth != null && s.depth > eoh + 1e-6) out.push(`Sample ${sampleId(s)} is below the end of the borehole.`); });
   if (!b.water.length && !b.gwNone) out.push('No groundwater recorded. Tick "Dry upon completion" if no water was observed.');
   if (b.well.installed && (b.well.screenTop == null || b.well.screenBottom == null)) out.push('Standpipe slotted interval is incomplete.');
+  out.push(...clsChecks(b), ...wordChecks(b));
   checkLayers(b);
   const where = x => { if (x.sec === 'layers') { const l = b.layers.find(y => y.id === x.id); return `Layer ${fx(l?.top)}–${fx(l?.bottom)} ${LEN()}`; } if (x.sec === 'samples') { const sm = b.samples.find(y => y.id === x.id); return `Sample ${sampleId(sm || {})}`; } if (x.sec === 'water') { const w = b.water.find(y => y.id === x.id); return `Water reading ${w?.date || ''}`.trim(); } return 'Standpipe'; };
   const live = liveIssues(b).filter(x => !(x.sec === 'samples' && x.k === 'depth') && !(x.sec === 'layers' && ['uscs', 'bottom'].includes(x.k) && /^No soil|^Missing/.test(x.msg)) && !(x.sec === 'layers' && x.k === 'top' && /^Missing/.test(x.msg))).map(x => `${where(x)}: ${x.msg}`);
   return [...out, ...live, ...qaChecks(b)];
+}
+function clsChecks(b) {
+  const sys = projCls(b.project || ''), out = [];
+  b.layers.forEach((l, i) => {
+    const cs = /^cssc\|/.test(l.texture || ''), s = soilOf(l.uscs); if (!l.uscs && !l.texture) return;
+    if ((sys === 'cssc' || sys === 'both') && !cs && !s?.nonUscs) out.push(`Layer ${i + 1} has no CSSC texture class (the project uses ${CLS_SYS[sys]}).`);
+    if (sys === 'both' && cs && !l.uscs) out.push(`Layer ${i + 1} has no USCS group symbol (the project uses ${CLS_SYS.both}).`);
+    if (sys === 'uscs' && cs && !l.uscs) out.push(`Layer ${i + 1} has a CSSC class but no group symbol (the project uses ${CLS_SYS.uscs}).`);
+  });
+  return out;
+}
+/* a word written two ways in one project ("grey-brown" and "grey brown"): each log would print it differently */
+function wordChecks(b) {
+  const norm = t => t.toLowerCase().replace(/gray/g, 'grey').replace(/[\s-]+/g, ' ').trim(), seen = new Map(), K = ['mods', 'colour', 'other'];
+  for (const x of sortedList()) if ((x.project || '') === (b.project || '')) for (const l of x.layers || []) for (const k of K) for (const t of splitTerms(l[k])) {
+    const n = norm(t); if (!seen.has(n)) seen.set(n, new Map()); const m = seen.get(n), lc = t.toLowerCase(); if (!m.has(lc)) m.set(lc, { t, in: new Set() }); m.get(lc).in.add(x.name || 'Untitled'); }
+  const out = [], done = new Set();
+  b.layers.forEach((l, i) => { for (const k of K) for (const t of splitTerms(l[k])) { const n = norm(t), m = seen.get(n); if (!m || m.size < 2 || done.has(n)) continue; done.add(n);
+    const alt = [...m.values()].filter(v => v.t.toLowerCase() !== t.toLowerCase()); out.push(`Layer ${i + 1}: “${t}” is written ${alt.map(v => `“${v.t}” in ${[...v.in].slice(0, 3).join(', ')}${v.in.size > 3 ? '…' : ''}`).join(' and ')}. Use one spelling across the project.`); } });
+  return out.slice(0, 6);
 }
 document.addEventListener('toggle', e => { if (e.target.classList?.contains('qd-more')) S.ldMore = e.target.open; }, true);
 /* the problem count beside the borehole's status, kept up to date as data is typed, and the problem fields marked */
@@ -5594,6 +5704,7 @@ function addRow(sec) {
 function layerTool(act) {
   const b = cur(); if (!editable(b)) return;
   const L = b.layers, i = Math.min(S.layer, L.length - 1);
+  if (act === 'l-copyfrom') { copyLayerPick(b); return; }
   if (act === 'l-add') { const l = L[i]; const nl = newLayer(l ? (l.bottom ?? l.top ?? 0) : 0); nl.moisture = l?.moisture || ''; L.splice(i + 1, 0, nl); S.layer = i + 1; }
   else if (act === 'l-insert') { const l = L[i]; const nl = newLayer(l?.top ?? 0); nl.bottom = l?.top ?? null; L.splice(Math.max(0, i), 0, nl); S.layer = Math.max(0, i); }
   else if (act === 'l-split') { const l = L[i]; if (!l || l.top == null || l.bottom == null) { toast('Enter both depths before splitting.'); return; } const mid = +(((l.top + l.bottom) / 2).toFixed(3)); const nl = { ...structuredClone(l), id: uid('l'), top: mid }; l.bottom = mid; L.splice(i + 1, 0, nl); S.layer = i + 1; }
@@ -5606,6 +5717,20 @@ function layerTool(act) {
   if (S.tab === 'edit') { const l = b.layers[S.layer], ix = l ? sheetRows(WS_SHEETS.layerList, [b]).findIndex(x => x.r === l) : -1; const el = document.querySelector(`.ws .dgrid[data-sheet="layerList"] input[data-r="${ix}"][data-c="${l?.top == null ? 0 : 1}"]`); if (el) { el.focus(); el.select(); return; } }
   $('#ld-bottom')?.focus();
 }
+/* the layers of the project's other boreholes, nearest first, to copy one's description into the selected layer */
+function copyLayerPick(b) {
+  const l = b.layers[S.layer]; if (!l) return;
+  const far = x => x.easting != null && x.northing != null && b.easting != null && b.northing != null ? Math.hypot(x.easting - b.easting, x.northing - b.northing) : Infinity;
+  const others = projList().filter(x => x !== b && (x.layers || []).some(y => y.uscs || y.texture)).sort((a, c) => far(a) - far(c) || (a.name || '').localeCompare(c.name || '', undefined, { numeric: true }));
+  dialog(`Layer ${S.layer + 1}: same as a layer in another borehole`, `<p class="note" style="margin:0 0 6px">Copies the soil, modifiers, plasticity, consistency, moisture, colour, other features, origin and unit. Layer ${S.layer + 1} keeps its depths (${fx(l.top)}–${fu(l.bottom)}).</p><div class="copyl">${others.map(x => `<h4>${esc(x.name || 'Untitled')}${isFinite(far(x)) ? ` <span class="note">${Math.round(far(x))} m away</span>` : ''}</h4>${x.layers.filter(y => y.uscs || y.texture).map(y => `<button type="button" class="copyl-b" data-copyl="${esc(x.id)}|${esc(y.id)}"><span class="copyl-d">${y.top != null && y.bottom != null ? `${fx(y.top)}–${fx(y.bottom)}` : ''}</span><span>${esc(ltDesc(y))}</span></button>`).join('')}`).join('')}</div>`, '<button class="btn" data-act="close">Cancel</button>');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest?.('[data-copyl]'); if (!t) return; const b = cur(); if (!editable(b)) return;
+  const [bid, lid] = t.dataset.copyl.split('|'), from = S.bh.get(bid), src = from?.layers.find(y => y.id === lid), l = b.layers[S.layer]; if (!src || !l) return;
+  for (const k of LAYER_COPY) l[k] = structuredClone(src[k] ?? '');
+  closeOverlay(); logChange(b, 'Soil layers'); store.save(b); renderView(true); renderList(sortedList());
+  toast(`Layer ${S.layer + 1} now has the description of ${from.name} ${fx(src.top)}–${fu(src.bottom)}.`);
+});
 /* after reordering, keep thicknesses and re-stack from the original top */
 function restack(L) {
   let t = Math.min(...L.map(l => l.top ?? Infinity)); if (!isFinite(t)) return;
@@ -9188,7 +9313,8 @@ function qlColSVG(b, W) {
   const LL = ls.map(({ l, i }) => editL && q.i === i ? { ...l, uscs: q.code, mods: q.mods, other: q.other, origin: q.origin, consistency: q.consistency, moisture: q.moisture, colour: q.colour, bottom: q.bottom > l.top ? q.bottom : l.bottom } : l);
   ls.forEach(({ i }, j) => {
     const live = LL[j], y0 = y(live.top), y1 = y(live.bottom), d = logDesc(LL, j), nm = d.name || (d.body ? '' : 'Not described'), by = nm ? 34 : 17;
-    o.push(`<g data-qli="${i}"><rect x="${cx - 2}" y="${y0}" width="${W - cx}" height="${y1 - y0}" style="fill:${editL && q.i === i ? 'var(--sel)' : 'transparent'}"/>${soilRects(cx, y0, cw, y1 - y0, live.uscs, live.origin, live.texture)}${hzTag(cx, y0, y1 - y0, live.hz)}`);
+    const on = !editL && q.sel === i;
+    o.push(`<g data-qli="${i}"${on ? ' class="on"' : ''}><rect x="${cx - 2}" y="${y0}" width="${W - cx}" height="${y1 - y0}" fill="transparent"${editL && q.i === i ? ' style="fill:var(--sel)"' : ''}/>${on ? `<rect class="lsel-bar" x="${cx + cw + 8}" y="${y0 + 2}" width="3" height="${Math.max(0, y1 - y0 - 4)}" rx="1.5"/>` : ''}${soilRects(cx, y0, cw, y1 - y0, live.uscs, live.origin, live.texture)}${hzTag(cx, y0, y1 - y0, live.hz)}`);
     o.push(`<line x1="${cx}" x2="${W}" y1="${y1}" y2="${y1}" style="stroke:var(--muted)"${subOf(LL, j + 1) ? ' stroke-dasharray="4 3"' : ''}/>`);
     if (nm && y1 - y0 >= 18) o.push(`<text class="lt" x="${tx}" y="${y0 + 17}">${esc(nm)}</text>`);
     const body = wrap(d.body || '', Math.max(10, Math.floor((W - tx - lane) / 6.6)));
@@ -18764,7 +18890,7 @@ document.addEventListener('click', e => {
     case 'np-save': {
       const name = $('#np-name').value.trim(); if (!name) { $('#np-name').classList.add('bad'); $('#np-name').focus(); return; }
       if (projNames().includes(name)) { $('#np-name').classList.add('bad'); toast('There is already a project called ' + name + '.'); return; }
-      setProjMeta(name, { projNo: $('#np-no').value.trim(), client: $('#np-client').value.trim(), location: $('#np-loc').value.trim() }); projOpened(name);
+      setProjMeta(name, { projNo: $('#np-no').value.trim(), client: $('#np-client').value.trim(), location: $('#np-loc').value.trim(), cls: $('#np-cls')?.value || '' }); lsSet('bhlog.lastCls', $('#np-cls')?.value || ''); projOpened(name);
       if (!$('#np-first').checked) { closeOverlay(); openProject(name); toast('Project ' + name + ' created.'); break; }
       const nb = blankBorehole('BH01'); Object.assign(nb, { project: name, projNo: $('#np-no').value.trim(), client: $('#np-client').value.trim(), location: $('#np-loc').value.trim() });
       S.bh.set(nb.id, nb); store.save(nb); S.sel = nb.id; S.layer = 0; S.tab = 'edit'; closeOverlay(); S.formStale = true; render(); $('#f-name')?.focus(); $('#f-name')?.select(); toast(`Project created with ${nb.name}.`); break;
@@ -18998,7 +19124,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.drawer && $('#overlay').hidden) { closeDrawer(); return; }
   if (e.key === 'Escape' && S.qlOpen) { closeQL(); return; }
   if (e.key === 'Enter' && e.target.closest?.('.quick') && $('[data-act="q-add"]')) { e.preventDefault(); quickAdd(); return; }
-  if (e.key === 'Enter' && e.target.closest?.('#ldetail') && e.target.tagName === 'INPUT') { e.preventDefault(); const b = cur(); if (b && S.layer === b.layers.length - 1) layerTool('l-add'); }
+  if (e.key === 'Enter' && e.target.closest?.('#ldetail') && e.target.tagName === 'INPUT') { e.preventDefault(); const b = cur(), typed = e.target.id === 'lt-type'; if (b && S.layer === b.layers.length - 1) { layerTool('l-add'); const t = typed && $('#lt-type'), l = cur()?.layers[S.layer]; if (t && l) { t.value = l.top != null ? fx(l.top) + '-' : ''; t.focus(); t.setSelectionRange(t.value.length, t.value.length); } } }
 });
 document.addEventListener('focusout', () => setTimeout(() => { if (!formFocused() && S.formStale && S.tab === 'edit') renderMain(); }, 0));
 let rsT; addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (S.tab !== 'edit') renderView(true); }, 150); });
@@ -19113,7 +19239,7 @@ function renderStatus() {
   set('sb-bh', b ? `Borehole <b>${esc(b.name || 'Untitled')}</b> · ${esc(STATUS_LABEL[b.status || 'draft'] || b.status || 'Draft')}${b.status === 'issued' ? ` Rev ${b.rev || 0} (locked)` : ''}` : 'No borehole selected');
   const iss = b ? liveIssues(b).length : 0, ib = $('#sb-iss');
   if (ib) { ib.hidden = !b; ib.classList.toggle('has', !!iss); ib.innerHTML = iss ? `<b>${iss}</b> problem${iss === 1 ? '' : 's'} to check` : 'No problems found'; ib.title = iss ? 'Show what this borehole still needs' : ''; }
-  set('sb-units', `${S.units === 'ft' ? 'Imperial (ft)' : 'Metric (m)'} · ${esc(symbolSet().name.split(' (')[0])}`);
+  set('sb-units', `${S.units === 'ft' ? 'Imperial (ft)' : 'Metric (m)'} · ${esc(symbolSet().name.split(' (')[0])}${projCls() ? ' · ' + esc(CLS_SHORT[projCls()]) + ' soils' : ''}`);
   set('sb-count', `${n} borehole${n === 1 ? '' : 's'}`);
 }
 const STATUS_LABEL = { draft: 'Draft', review: 'For review', issued: 'Issued' };

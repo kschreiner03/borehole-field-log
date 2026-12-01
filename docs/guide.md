@@ -69,7 +69,7 @@ A project holds its boreholes, map, plan, lab results and report pages; it lives
 ### 2.1 Projects
 
 - **File › Projects…** opens the projects home: open, create, rename or remove a project.
-- **File › New project…** starts one. **File › Project details…** holds the project number, client and location, which print on every log.
+- **File › New project…** starts one. **File › Project details…** holds the project number, client and location, which print on every log, and the project's **Soil classification** (section 3.4).
 - **Project › Copy details to all boreholes…** pushes the project's details (number, client, location) onto every borehole in it.
 
 ### 2.2 File types
@@ -128,8 +128,11 @@ Fill in, at least: borehole name, date started (and finished), logged by, drilli
 2.0-2.6 SiCL, St, moist, dark grey
 ```
 
-- The line under the box shows how it reads your text (**Reads as …**) before you press Enter.
-- Words it does not know go to **Other features**, so nothing is lost.
+- The line under the box repeats your text with each part underlined in the colour of what it became (soil, modifiers, consistency, moisture, colour, other features, origin); hover a part to see which. **Reads as …** below it sums it up, before you press Enter.
+- A word neither the app nor the project has used before is shaded amber, so a typo such as `brwn` or `stif` stands out. Words it does not know still go to **Other features**, so nothing is lost.
+- As you type, suggestions appear under the box: soils in the project's classification at the start of the line, then the project's own words. **Tab** takes the first one.
+- **Alt+↑** and **Alt+↓** move to the layer above or below, applying what you typed. Enter on the last layer starts the next one, with its top depth already typed.
+- The layer you are editing is shaded on the live log beside the editor, with a bar beside its description.
 - At the bottom, **Add a layer by typing** adds the next layer the same way.
 - On the log you can also click a layer's description and type over it; Enter applies, Esc cancels.
 
@@ -137,7 +140,7 @@ Fill in, at least: borehole name, date started (and finished), logged by, drilli
 
 **3. The layers table.** **Tables › Soil layers** shows every layer as a spreadsheet; type or paste into it (section 5.1).
 
-Use the **⋯** menu on a layer to insert a layer above, duplicate, split in two, move, or delete. **Same as layer above** copies the description down. Tick **Part of the unit above** to log a change within a unit (a dashed boundary and a short note such as "– grey, wet").
+Use the **⋯** menu on a layer to insert a layer above, duplicate, split in two, move, or delete. **Same as layer above** copies the description down. **Same as another borehole…** lists the layers of the project's other boreholes, nearest first; pick one to copy its description into this layer, which keeps its own depths. Tick **Part of the unit above** to log a change within a unit (a dashed boundary and a short note such as "– grey, wet").
 
 ### 3.4 Soil names: USCS, CSSC and the rest
 
@@ -152,7 +155,10 @@ The **Soil** list holds every naming system. Pick from it, or type the symbol or
 | BS 5930 / EN ISO 14688 | sandy CLAY, MADE GROUND | UK-style logs |
 | AASHTO M 145 | A-2-4, A-6 | Road and subgrade work |
 
-- **CL and SC** always mean the USCS symbols (lean clay, clayey sand). For CSSC clay loam or sandy clay, pick it from the list or type the name.
+- Set the project's **Soil classification** in **File › New project…** or **File › Project details…**: CSSC, USCS/CFEM, CSSC with USCS, ASTM D2487, BS 5930 or AASHTO. The status bar shows it.
+- Typed codes are read in that system. In a **CSSC** project, CL is clay loam and SC is sandy clay; a USCS symbol such as SM gets a note under the box. In a **USCS** project, CSSC codes are not read. **CSSC with USCS** takes both, e.g. `SiCL (CL)`.
+- With no classification set, **CL and SC** mean the USCS symbols (lean clay, clayey sand), as before; for CSSC clay loam or sandy clay, pick it from the list or type the name.
+- Changing the classification lists the layers that would read as another soil, and reads them again if you agree. **Check log** flags layers that are not in the project's classification, and a word written two ways across the project (`grey-brown` and `grey brown`).
 - Case does not matter for CSSC codes: `sicl` reads as SiCL (silty clay loam). Silty clay is **SiC**.
 - The log heading follows what you used: "CSSC texture classes", "CFEM / Modified USCS", or both.
 - **Horizon (CSSC)** under **Soil science names** takes Ah, Bm, Ck and so on, and shows what each means.
@@ -232,7 +238,7 @@ Test columns appear only when the borehole has that data: SPT N graph, shear str
 | **Reports › Location plan (PDF)** | A site plan of the boreholes |
 | **File › Export Excel workbook…** | The project as a formatted Excel workbook with logs and a key sheet |
 
-Use **View › PDF preview** (**Ctrl+3**) to see page breaks first. Long boreholes run over several pages; page depth can be fixed or fitted.
+Use **View › PDF preview** (**Ctrl+3**) to see page breaks first. Long boreholes run over several pages; page depth can be fixed (1.5 m to 20 m a page) or fitted to each borehole: a shallow hole fills the page, down to 1.5 m (5 ft) a page, marked every 0.1 m.
 
 ### 4.5 Review, issue and revise
 

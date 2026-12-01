@@ -80,6 +80,85 @@ app.whenReady().then(async () => {
     expect(r.map && r.max, 'the VOC map changed: map same ' + r.map + ', highest reading same ' + r.max);
   });
 
+  await check('layer editor: the selected layer is marked on the live log, Alt+arrows move between layers, the steps fold into two columns', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
+      const b = sortedList().find(x => x.status !== 'issued' && x.layers.length > 2); S.sel = b.id; S.dtab = 'soil'; S.layer = 1; goTab('edit'); await w(600);
+      const on = () => [...document.querySelectorAll('#ws-col [data-qli].on')].map(g => +g.dataset.qli).join();
+      const marked = on(), key = k => document.querySelector('#lt-type').dispatchEvent(new KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true, cancelable: true }));
+      key('ArrowDown'); await w(250); const down = [S.layer, on(), document.activeElement?.id];
+      key('ArrowUp'); key('ArrowUp'); await w(250); const up = [S.layer, on()];
+      const ltBox = document.querySelector('.lt-box').getBoundingClientRect(), qd = document.querySelector('#ldetail .qd').getBoundingClientRect();
+      const rows = new Set([...document.querySelectorAll('#ldetail .lstep.lfold')].map(e => Math.round(e.getBoundingClientRect().top))).size, folded = document.querySelectorAll('#ldetail .lstep.lfold').length;
+      const sel = document.querySelector('#ldetail .lsamp select');
+      return { marked, down, up, gap: qd.top - ltBox.bottom, rows, folded, selW: sel ? sel.getBoundingClientRect().width : 999 };
+    })()`);
+    expect(r.marked === '1', 'the selected layer is not marked on the live log: ' + r.marked);
+    expect(r.down[0] === 2 && r.down[1] === '2' && r.down[2] === 'lt-type', 'Alt+Down did not move to the next layer, keep it marked and keep typing: ' + JSON.stringify(r.down));
+    expect(r.up[0] === 0 && r.up[1] === '0', 'Alt+Up did not move back up: ' + JSON.stringify(r.up));
+    expect(r.gap <= 14, 'gap between the typed line and the steps: ' + r.gap + ' px');
+    expect(r.folded >= 6 && r.rows <= Math.ceil(r.folded / 2) + 1, r.folded + ' folded steps take ' + r.rows + ' rows, not two columns');
+    expect(r.selW >= 140, 'the sample type in the layer is cut off: ' + r.selW + ' px');
+  });
+
+  await check('copy a layer from another borehole in the project: description copied, depths kept', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
+      const b = sortedList().find(x => x.status !== 'issued' && x.layers.length > 2); S.sel = b.id;
+      const src = projList().find(x => x !== b && x.layers.some(l => l.uscs && l.colour)); S.dtab = 'soil'; S.layer = 0; goTab('edit'); await w(500);
+      const l = b.layers[0], depths = [l.top, l.bottom]; layerTool('l-copyfrom'); await w(300);
+      const sl = src.layers.find(x => x.uscs && x.colour), pick = document.querySelector('[data-copyl="' + src.id + '|' + sl.id + '"]'); pick?.click(); await w(300);
+      const now = cur().layers[0];
+      return { offered: !!pick, own: !!document.querySelector('[data-copyl^="' + b.id + '|"]'), same: ['uscs', 'mods', 'consistency', 'moisture', 'colour', 'other', 'origin'].every(k => (now[k] || '') === (sl[k] || '')), depths: now.top === depths[0] && now.bottom === depths[1] };
+    })()`);
+    expect(r.offered, "the other borehole's layer is not offered");
+    expect(r.same && r.depths, 'not copied, or the depths changed: ' + JSON.stringify(r));
+  });
+
+  await check('project soil classification: typed codes read in the project system, each part of the typed line marked, other-system codes and unknown words flagged', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
+      const b = sortedList().find(x => x.status !== 'issued' && x.layers.length > 2); S.sel = b.id; S.dtab = 'soil'; S.layer = 0; goTab('edit'); await w(400);
+      const p = curProj(), was = parseLayerText('0-1 CL, moist, brown');
+      setProjMeta(p, { cls: 'cssc' }); const cs = parseLayerText('0-1 CL, moist, brown'), sc = parseLayerText('SC, wet'), bothCode = parseLayerText('SiCL (CL), firm');
+      setProjMeta(p, { cls: 'uscs' }); const us = parseLayerText('0-1 CL, moist, brown'), usCssc = parseLayerText('SiCL, moist');
+      setProjMeta(p, { cls: 'cssc' });
+      const t = document.querySelector('#lt-type'); t.value = '0-0.5 SM, firm, moist, brwn, stif'; t.dispatchEvent(new Event('input', { bubbles: true })); await w(100);
+      const marks = [...document.querySelectorAll('#lt-read [data-ltk]')].map(e => e.dataset.ltk + ':' + e.textContent.trim()), warn = document.querySelector('#lt-read .lt-sys')?.textContent || '';
+      t.value = 'Si'; t.setSelectionRange(2, 2); t.dispatchEvent(new Event('input', { bubbles: true })); await w(100);
+      const sug = [...document.querySelectorAll('#lt-sug [data-ltsug]')].map(e => e.dataset.ltsug);
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); const tabbed = t.value;
+      const status = document.querySelector('#status')?.textContent || document.body.innerText;
+      const lay = b.layers.find(l => l.uscs && l.uscs !== 'TOP' && !String(l.texture || '').startsWith('cssc|')), chk = checkLog(b).join(' | ');
+      setProjMeta(p, { cls: '' }); const off = parseLayerText('0-1 CL, moist, brown');
+      return { was: was.uscs, cs: cs.texture + '/' + cs.uscs, sc: sc.texture, bothCode: bothCode.texture + '/' + bothCode.uscs, us: us.uscs + '/' + (us.texture || ''), usCssc: usCssc.texture || '', off: off.uscs,
+        marks, warn, sug, tabbed, status: /CSSC/.test(status), chk: !!lay && /CSSC/.test(chk) };
+    })()`);
+    expect(r.was === 'CL', 'without a setting CL should stay USCS lean clay: ' + r.was);
+    expect(r.cs === 'cssc|Clay loam/' && r.sc === 'cssc|Sandy clay', 'a CSSC project should read CL and SC as CSSC classes: ' + r.cs + ' ' + r.sc);
+    expect(r.bothCode === 'cssc|Silty clay loam/CL', 'a CSSC class with a symbol in brackets: ' + r.bothCode);
+    expect(r.us === 'CL/' && r.usCssc === '', 'a USCS project should read CL as lean clay and not take CSSC codes: ' + r.us + ' ' + r.usCssc);
+    expect(r.off === 'CL', "turning the setting off should restore today's reading");
+    expect(r.marks.some(m => m.startsWith('depth:')) && r.marks.some(m => /^soil:SM/.test(m)) && r.marks.includes('moisture:moist') && r.marks.includes('consistency:firm'), 'parts of the typed line not marked: ' + r.marks.join(' | '));
+    expect(r.marks.includes('unknown:brwn') && r.marks.includes('unknown:stif'), 'unknown words not flagged: ' + r.marks.join(' | '));
+    expect(/USCS/.test(r.warn), 'a USCS symbol in a CSSC project is not noted: ' + r.warn);
+    expect(r.sug.length && r.sug.every(s => /^Si/i.test(s)) && r.sug.includes('SiCL'), 'suggestions for Si in a CSSC project: ' + r.sug.join());
+    expect(r.tabbed.startsWith(r.sug[0]) && r.tabbed !== 'Si', 'Tab did not take the first suggestion: ' + r.tabbed);
+    expect(r.status, 'the status bar does not show the project classification');
+    expect(r.chk, 'the checker does not flag a layer with no CSSC class in a CSSC project');
+  });
+
+  await check('wording across a project: the same word written two ways is flagged', async run => {
+    const r = await run(`(() => {
+      loadLloydExample(); const [a, c] = projList().filter(x => x.layers.length);
+      a.layers[0].colour = 'grey-brown'; c.layers[0].colour = 'Grey brown'; const x = checkLog(a).join(' | ');
+      c.layers[0].colour = 'grey-brown'; const y = checkLog(a).join(' | ');
+      return { x, y };
+    })()`);
+    expect(/grey brown/i.test(r.x) && /grey-brown/.test(r.x), 'two spellings of a colour are not flagged: ' + r.x);
+    expect(!/written/.test(r.y), 'flagged when the spellings match: ' + r.y);
+  });
+
   await check('PDF depth per page: a shallow hole fills the page, down to 1.5 m (5 ft), with finer depth marks', async run => {
     const r = await run(`(() => {
       const hole = d => { const b = blankBorehole('P'); b.layers = [{ id: 'l1', top: 0, bottom: d, uscs: 'CL' }]; b.depth = d; return b; };
