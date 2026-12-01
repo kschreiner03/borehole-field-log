@@ -1,0 +1,10 @@
+{
+ "title": "The groundwater model",
+ "subtitle": "MODFLOW 6 from your logs: set it up, calibrate it, test it, and see the plume it predicts",
+ "recap": [
+  "The model is built from your logs, slug tests and water levels",
+  "Read the fit before you trust the result",
+  "Change one input and run again to see what it controls"
+ ],
+ "next": "Outputs for the report"
+}

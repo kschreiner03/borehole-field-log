@@ -1,0 +1,10 @@
+{
+ "title": "Printing logs",
+ "subtitle": "Choose the columns and layout, check the page, then make the PDF",
+ "recap": [
+  "Column presets set what the log shows",
+  "PDF preview is exactly what prints",
+  "Reports prints every log, or a whole appendix"
+ ],
+ "next": "Cross-sections and plumes"
+}

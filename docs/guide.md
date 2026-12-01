@@ -596,31 +596,69 @@ Most problems have a message in the app; these are the common ones and what to d
 
 ## 15. Video walkthroughs
 
-These are recording scripts for short training videos, each 2 to 5 minutes, recorded on the oil lease example (**Tools › Load example**) so no client data appears. Record with the Windows Snipping Tool (screen recording) or Xbox Game Bar (**Win+G**), then link each video here.
+Short videos of the real app, each narrated, recorded on the fictional oil lease example (**Tools › Load example**) so no client data appears. They are made from scripts in the `videos` folder of the source code, so they can be made again when the app changes.
 
-| # | Video | Length | Shows |
-| --- | --- | --- | --- |
-| 1 | A tour of the app | 3 min | Rail, toolbar, menus, Find anything, loading the example |
-| 2 | Your first borehole | 5 min | New project, new borehole, details, coordinates |
-| 3 | Logging soil fast | 5 min | Typing layers, step buttons, CSSC codes, consistency and moisture codes |
-| 4 | Samples, SPT and tests | 4 min | Samples, blows, remarks, tests, EC readings, observations |
-| 5 | Water and wells | 3 min | Groundwater readings, dry on completion, standpipe |
-| 6 | Check, review and issue | 4 min | The checker, comments, issue, revise, history |
-| 7 | Printing logs | 3 min | Log columns, layout, PDF preview, PDFs and Excel |
-| 8 | Working as a team | 4 min | Sending files, Add boreholes from another file |
-| 9 | Lab results | 4 min | Importing results, matching, the Lab page |
-| 10 | The map and imagery | 5 min | Contents, basemaps, Find satellite imagery, Enhance imagery, oilfield layers |
-| 11 | The drilling plan | 5 min | Find a place, well centre, questions, make the plan, locates |
-| 12 | Toolbox basics | 4 min | Running a tool, outputs, history, add-ons |
+### 15.1 A tour of the app
 
-### Script: video 3, logging soil fast
+<video controls preload="none" poster="video/v01-tour.jpg" src="video/v01-tour.mp4"></video>
 
-1. **(0:00)** "This video shows the fastest way to log soil." Open BH24-01, tab **Soil & observations**.
-2. **(0:20)** In **Type the layer**, type `0-0.3 TOP` and press Enter. Point out the **Reads as** line and the log updating.
-3. **(0:50)** Type `0.3-1.2 CL silty, trace sand, firm, moist, brown`. Show where each word landed in the step list.
-4. **(1:30)** Type `1.2-2.0 SiCL, St, moist, dark grey`. Explain CSSC codes and the consistency code St.
-5. **(2:10)** Use the step buttons on the next layer: Soil, Modifiers, Consistency, Moisture, Colour.
-6. **(3:10)** Show **Same as layer above**, **Part of the unit above** and the ⋯ menu (insert, split, delete).
-7. **(4:00)** Click a description on the log and edit it in place. "That's it: type, check the Reads as line, press Enter."
+1:35. The menus, the toolbar, the pages on the rail and Find anything, on the example project.
 
-Write the other scripts the same way: one task per video, the clicks in order, one sentence of narration per step.
+### 15.2 Your first borehole
+
+<video controls preload="none" poster="video/v02-first-borehole.jpg" src="video/v02-first-borehole.mp4"></video>
+
+1:02. New borehole, its drilling details, the date, and placing it with coordinates and elevation.
+
+### 15.3 Logging soil fast
+
+<video controls preload="none" poster="video/v03-soil.jpg" src="video/v03-soil.mp4"></video>
+
+2:03. Typing whole layers, CSSC and field codes, the step buttons, Same as layer above, Part of the unit above, editing on the log.
+
+### 15.4 Samples, SPT and tests
+
+<video controls preload="none" poster="video/v04-samples.jpg" src="video/v04-samples.mp4"></video>
+
+1:33. Samples with blow counts and N, field and lab tests with VOC, and observations at depth.
+
+### 15.5 Water and wells
+
+<video controls preload="none" poster="video/v05-water.jpg" src="video/v05-water.mp4"></video>
+
+1:04. A groundwater reading, dry on completion, and a standpipe with its typical completion.
+
+### 15.7 Printing logs
+
+<video controls preload="none" poster="video/v07-printing.jpg" src="video/v07-printing.mp4"></video>
+
+0:59. Log columns, the page layout, PDF preview, and the PDF and report commands.
+
+### 15.13 Cross-sections and plumes
+
+<video controls preload="none" poster="video/v13-section.jpg" src="video/v13-section.mp4"></video>
+
+2:35. The section line, measured against interpreted, and how each interpolation method fills the gaps: model-guided, data only, kriging, inverse distance, natural neighbour, indicator kriging and automatic.
+
+### 15.14 The groundwater model
+
+<video controls preload="none" poster="video/v14-model.jpg" src="video/v14-model.mp4"></video>
+
+1:49. MODFLOW 6 from the logs: set-up, calibration and how to judge the fit, a what-if on recharge, transport, the plume on the section and in 3D.
+
+### 15.15 Outputs for the report
+
+<video controls preload="none" poster="video/v15-outputs.jpg" src="video/v15-outputs.mp4"></video>
+
+1:25. Pages that fill themselves, editable figures, renaming and adding pages, templates, and one PDF for the appendix.
+
+### Still to come
+
+| # | Video | Shows |
+| --- | --- | --- |
+| 6 | Check, review and issue | The checker, comments, issue, revise, history |
+| 8 | Working as a team | Sending files, Add boreholes from another file |
+| 9 | Lab results | Importing results, matching, the Lab page |
+| 10 | The map and imagery | Contents, basemaps, Find satellite imagery, Enhance imagery, oilfield layers |
+| 11 | The drilling plan | Find a place, well centre, questions, make the plan, locates |
+| 12 | Toolbox basics | Running a tool, outputs, history, add-ons |

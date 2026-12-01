@@ -1198,7 +1198,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--accent); color: #fff; }
 
 /* tabs: 2px accent underline on a full-width rule */
-.dtabs { background: transparent; border-bottom: 1px solid var(--border); top: var(--appbar-h, 68px); gap: 0; }
+.dtabs { background: var(--bg); border-bottom: 1px solid var(--border); top: var(--appbar-h, 68px); gap: 0; }   /* opaque: it is sticky, and the layer editor scrolls under it */
 .dtabs button { font: 400 13px var(--f-body); color: var(--muted); padding: 7px 2px 6px; margin-right: 18px; border-radius: 0; }
 .dtabs button:hover { color: var(--ink); }
 .dtabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--accent); }
@@ -2186,7 +2186,8 @@ function layerApplyText(b, l, text, o = {}) {
   const top = same('top', 0) ? was.top : q.top ?? o.top, bottom = same('bottom', 1) ? was.bottom : q.bottom ?? o.bottom, others = b.layers.filter(x => x !== l && x.top != null && x.bottom != null);
   if (top != null && bottom != null && (top !== was.top || bottom !== was.bottom)) {
     if (!(bottom > top)) return `The bottom (${fx(bottom)}) must be below the top (${fu(top)}).`;
-    const next = o.add ? null : others.find(x => Math.abs(x.top - was.bottom) < 1e-6), prev = o.add ? null : others.find(x => Math.abs(x.bottom - was.top) < 1e-6);
+    // neighbours meet this layer at a depth it has: a new layer with no bottom yet has no layer below it to move
+    const next = o.add || was.bottom == null ? null : others.find(x => Math.abs(x.top - was.bottom) < 1e-6), prev = o.add || was.top == null ? null : others.find(x => Math.abs(x.bottom - was.top) < 1e-6);
     if (next && !(next.bottom > bottom)) return `${fu(bottom)} is below the bottom of layer ${b.layers.indexOf(next) + 1} (${fu(next.bottom)}). Change that layer first.`;
     if (prev && !(top > prev.top)) return `${fu(top)} is above the top of layer ${b.layers.indexOf(prev) + 1} (${fu(prev.top)}). Change that layer first.`;
     const clash = others.find(x => x !== next && x !== prev && top < x.bottom - 1e-6 && bottom > x.top + 1e-6);
@@ -4185,8 +4186,17 @@ document.addEventListener('change', e => {
   const el = e.target.closest?.('.dgrid input'); if (!el) return;
   const { key, row, c } = gridCtx(el); if (!row) return;
   if (gridWrite([{ b: row.b, r: row.r, c, txt: el.value }], key)) toast(`“${el.value}” isn’t a valid ${c[1].toLowerCase()}.`);
-  const nx = document.activeElement?.closest?.('.dgrid input'); gridRedraw(nx ? [nx.closest('.dgrid').dataset.sheet, nx.dataset.r, nx.dataset.c] : null);
+  const redraw = () => { const nx = document.activeElement?.closest?.('.dgrid input'); gridRedraw(nx ? [nx.closest('.dgrid').dataset.sheet, nx.dataset.r, nx.dataset.c] : null); };
+  afterPress(redraw);
 }, true);
+/* A press elsewhere commits the cell being typed in, and redrawing then can move the page (a warning goes away, a row grows):
+   the button pressed slides from under the pointer and the click is lost. While a button is held, the redraw waits for its
+   release and the click that follows. */
+let pressHeld = false; const afterRelease = [];
+addEventListener('pointerdown', () => { pressHeld = true; }, true);
+addEventListener('pointerup', () => { pressHeld = false; const q = afterRelease.splice(0); if (q.length) setTimeout(() => q.forEach(f => f())); }, true);
+addEventListener('pointercancel', () => { pressHeld = false; afterRelease.splice(0).forEach(f => f()); }, true);
+function afterPress(f) { if (pressHeld) afterRelease.push(f); else f(); }
 document.addEventListener('keydown', e => {
   const el = e.target.closest?.('.dgrid input'); if (!el) return;
   const tb = el.closest('.dgrid'), key = tb.dataset.sheet, i = +el.dataset.r, j = +el.dataset.c, find = (r, c) => document.querySelector(`.dgrid[data-sheet="${key}"] input[data-r="${r}"][data-c="${c}"]`);

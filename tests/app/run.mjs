@@ -42,6 +42,34 @@ app.whenReady().then(async () => {
     expect(await run(`loadScript('lib/geotiff.js').then(() => !!window.GeoTIFF)`), 'GeoTIFF reader did not load from lib/');
   });
 
+  await check('typed layer: a new layer with no bottom yet takes the depths typed for it', async run => {
+    const r = await run(`(() => {
+      const b = blankBorehole('T'); b.layers = [newLayer(0)]; ltApply(b, b.layers[0], '0-0.3 TOP'); b.layers.push(newLayer(0.3));
+      const err = ltApply(b, b.layers[1], '0.3-1.2 CL silty');
+      return { err, layers: b.layers.map(x => [x.top, x.bottom, x.uscs]) };
+    })()`);
+    expect(!r.err, 'refused: ' + r.err);
+    expect(JSON.stringify(r.layers) === JSON.stringify([[0, 0.3, 'TOP'], [0.3, 1.2, 'CL']]), 'layers: ' + JSON.stringify(r.layers));
+  });
+
+  await check('a click straight after typing in a grid is not lost: nothing moves while the button is held', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
+      const nb = blankBorehole('T-1'); S.bh.set(nb.id, nb); S.sel = nb.id; S.dtab = 'ww'; goTab('edit'); await w(300);
+      $('[data-gadd="water"]').click(); await w(300);
+      const cell = document.querySelector('.dgrid[data-sheet="water"] input[data-r="0"][data-c="2"]'); cell.focus(); cell.value = '2.8';
+      const box = $('#f-well-installed'), y0 = box.getBoundingClientRect().top, at = { bubbles: true, cancelable: true };
+      /* a mouse press on Installed: the cell loses focus and commits, which clears the missing-depth warning above */
+      box.dispatchEvent(new PointerEvent('pointerdown', at)); cell.dispatchEvent(new Event('change', { bubbles: true })); cell.blur(); await w(30);
+      const held = $('#f-well-installed')?.getBoundingClientRect().top;
+      box.dispatchEvent(new PointerEvent('pointerup', at)); box.click(); await w(400);
+      return { moved: Math.round(held - y0), installed: !!cur().well?.installed, water: cur().water?.[0]?.measured ?? null, warn: !!document.querySelector('.ws .warnbox, .sec[data-t="water"] .warn, .probs') };
+    })()`);
+    expect(r.moved === 0, 'the page moved ' + r.moved + ' px under the held button, so the click lands on something else');
+    expect(r.installed, 'the click on Installed was lost: ' + JSON.stringify(r));
+    expect(r.water === 2.8, 'the typed depth was not kept: ' + JSON.stringify(r));
+  });
+
   await check('every view renders for every example project', async run => {
     const r = await run(`(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); loadSkExample(); loadDlExample(); await w(500);
@@ -343,6 +371,14 @@ app.whenReady().then(async () => {
       S.co.layout = keep; return F;
     })()`);
     expect(!r.length, r.join(' || '));
+  });
+  await check('the Data tabs stay readable while the page scrolls under them', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadDlExample(); await w(300); S.dtab = 'soil'; goTab('edit'); await w(300);
+      const t = document.querySelector('.dtabs'); if (!t) return 'no tabs';
+      const cs = getComputedStyle(t); return cs.position === 'sticky' && /rgba\\(0, 0, 0, 0\\)|transparent/.test(cs.backgroundColor) ? 'see-through: ' + cs.backgroundColor : '';
+    })()`);
+    expect(!r, r);
   });
   await check('saved data moves from local storage to IndexedDB and survives a restart', async (run, load) => {
     await run(`localStorage.setItem('bhlog.local', JSON.stringify([{ ...blankBorehole('OLD-01'), id: 'old1' }])); localStorage.setItem('bhlog.company', JSON.stringify({ name: 'Old Firm' })); 1`);

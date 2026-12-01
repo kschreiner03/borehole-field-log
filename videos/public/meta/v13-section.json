@@ -1,0 +1,10 @@
+{
+ "title": "Cross-sections and plumes",
+ "subtitle": "Draw the section, then see how each interpolation method fills the gaps between boreholes",
+ "recap": [
+  "Measured is solid; interpreted is dashed, shaded or labelled",
+  "Each method fills the gaps differently: pick the one you can defend",
+  "Automatic tests them all against your own samples"
+ ],
+ "next": "The groundwater model"
+}

@@ -1,0 +1,10 @@
+{
+ "title": "Water and wells",
+ "subtitle": "Groundwater readings, dry on completion and the standpipe",
+ "recap": [
+  "Each reading has a kind, a depth and where it was measured from",
+  "Tick Dry upon completion when no water came in",
+  "Fill typical completion draws a standard well in one click"
+ ],
+ "next": "Printing logs"
+}

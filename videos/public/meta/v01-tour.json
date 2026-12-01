@@ -1,0 +1,10 @@
+{
+ "title": "A tour of the app",
+ "subtitle": "The menus, the toolbar, the pages on the left and Find anything",
+ "recap": [
+  "Every page is one click from the rail on the left",
+  "Find anything (Ctrl+K) reaches any command or borehole",
+  "The status bar tells you your work is saved"
+ ],
+ "next": "Your first borehole"
+}

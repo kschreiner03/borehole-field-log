@@ -1,0 +1,10 @@
+{
+ "title": "Logging soil fast",
+ "subtitle": "Type the whole layer, check the Reads as line, press Enter",
+ "recap": [
+  "Type a layer in one line: depths, soil, then the words",
+  "The Reads as line shows how it was understood",
+  "The step buttons build the same description by tapping"
+ ],
+ "next": "Samples, SPT and tests"
+}

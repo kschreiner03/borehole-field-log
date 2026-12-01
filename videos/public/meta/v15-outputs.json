@@ -1,0 +1,10 @@
+{
+ "title": "Outputs for the report",
+ "subtitle": "Report pages that fill themselves from the data, figures you can edit, and one PDF at the end",
+ "recap": [
+  "Data pages stay up to date by themselves",
+  "Figures keep their own settings and labels",
+  "Create PDF makes the whole appendix in one file"
+ ],
+ "next": ""
+}

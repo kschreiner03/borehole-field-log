@@ -1,0 +1,10 @@
+{
+ "title": "Your first borehole",
+ "subtitle": "Add a borehole, fill in its details and place it with coordinates",
+ "recap": [
+  "New borehole copies the project details for you",
+  "Coordinates place it on the map straight away",
+  "Everything saves as you type"
+ ],
+ "next": "Logging soil fast"
+}

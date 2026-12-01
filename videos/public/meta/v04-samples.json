@@ -1,0 +1,10 @@
+{
+ "title": "Samples, SPT and tests",
+ "subtitle": "Samples with blow counts, field tests, VOC readings and observations",
+ "recap": [
+  "Add sample names it and sets the split spoon for you",
+  "N is worked out from the blow counts",
+  "Tests and observations draw on the log at their depths"
+ ],
+ "next": "Water and wells"
+}
