@@ -80,6 +80,20 @@ app.whenReady().then(async () => {
     expect(r.map && r.max, 'the VOC map changed: map same ' + r.map + ', highest reading same ' + r.max);
   });
 
+  await check('PDF depth per page: a shallow hole fills the page, down to 1.5 m (5 ft), with finer depth marks', async run => {
+    const r = await run(`(() => {
+      const hole = d => { const b = blankBorehole('P'); b.layers = [{ id: 'l1', top: 0, bottom: d, uscs: 'CL' }]; b.depth = d; return b; };
+      S.pageFit = true; S.units = 'm'; const m = [0.4, 1.2, 1.6, 2.9, 3.6, 9, 19].map(d => pageDepth(hole(d)));
+      const pdf = pageSVG(hole(1.2), 0, 1), opts = pageDepthOpts().join();
+      S.units = 'ft'; const ft = [3, 4.5, 14].map(d => pageDepth(hole(d / 3.28084))), ftOpts = pageDepthOpts().join(); S.units = 'm';
+      return { m, ft, opts, ftOpts, half: pdf.includes('>0.5<') && pdf.includes('>1<') };
+    })()`);
+    expect(r.m.join() === '1.5,1.5,2,3,4,10,20', 'fitted depth per page (m) for 0.4, 1.2, 1.6, 2.9, 3.6, 9, 19 m holes: ' + r.m.join());
+    expect(r.ft.join() === '5,5,15', 'fitted depth per page (ft) for 3, 4.5, 14 ft holes: ' + r.ft.join());
+    expect(r.opts.startsWith('1.5,3,5') && r.ftOpts.startsWith('5,10,15'), 'fixed choices do not start at 1.5 m / 5 ft: ' + r.opts + ' | ' + r.ftOpts);
+    expect(r.half, 'a 1.5 m page is not marked every 0.5 m');
+  });
+
   await check('a click straight after typing in a grid is not lost: nothing moves while the button is held', async run => {
     const r = await run(`(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);

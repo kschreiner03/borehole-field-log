@@ -2017,14 +2017,16 @@ S.site = (() => { try { return JSON.parse(lsGet('bhlog.site') || 'null'); } catc
 const editable = b => !!b && !S.readOnly && b.status !== 'issued';
 const STATUS = { draft: 'Draft', review: 'For review', issued: 'Issued' };
 const statusPill = b => `<span class="pill ${b.status || 'draft'}">${b.planned ? 'Planned' : b.status === 'issued' ? `Issued · Rev ${b.issued?.rev ?? b.rev ?? 0}` : `${STATUS[b.status] || 'Draft'}${b.rev ? ' · Rev ' + b.rev : ''}`}</span>`;
-const pageDepthOpts = () => S.units === 'ft' ? [15, 20, 30, 50] : [5, 8, 10, 15, 20];
+const pageDepthOpts = () => S.units === 'ft' ? [5, 10, 15, 20, 30, 50] : [1.5, 3, 5, 8, 10, 15, 20];
 const fixedDepth = () => { const o = pageDepthOpts(); return o.includes(S.pageDepth) ? S.pageDepth : (S.units === 'ft' ? 30 : 10); };
-/* depth per PDF page. "Fit" (the default) scales a borehole that fits on one page so its log fills the page: the hole's depth rounded up
-   to the next whole metre (5 ft), up to 20 m (60 ft); deeper holes run over several pages at the fixed depth per page. */
+/* depth per PDF page. "Fit" (the default) scales a borehole that fits on one page so its log fills the page: the hole's depth, with a little
+   room below, rounded up to the next half metre under 5 m and whole metre above (5 ft steps), at least 1.5 m (5 ft) and up to 20 m (60 ft);
+   deeper holes run over several pages at the fixed depth per page. */
 const FIT_MAX = () => S.units === 'ft' ? 60 : 20;
 const pageDepth = b => {
   if (!S.pageFit || !b) return fixedDepth();
-  const d = toD(Math.max(depthOf(b), .5)), st = S.units === 'ft' ? 5 : 1, fit = Math.max(st * 3, Math.ceil((d + st * .25) / st) * st);
+  const ft = S.units === 'ft', d = toD(Math.max(depthOf(b), .1)), shallow = d < (ft ? 15 : 5), st = ft ? 5 : shallow ? .5 : 1, room = ft ? (shallow ? .5 : 1.25) : shallow ? .1 : .25;
+  const fit = Math.max(ft ? 5 : 1.5, Math.ceil((d + room) / st - 1e-6) * st);
   return fit <= FIT_MAX() ? fit : fixedDepth();
 };
 const pageDepthLabel = () => S.pageFit ? `fitted to each borehole's depth (up to ${FIT_MAX()} ${S.units} on one page)` : `${fixedDepth()} ${S.units} per page`;
@@ -9803,7 +9805,7 @@ function pageSVG(b, pi, pn) {
   if (C.vp) [1, 10, 100, 1000, 1e4].forEach(v => o.push(line(VX(C.vp, v, 5), by0, VX(C.vp, v, 5), by1, 'var(--grid)', .8)));
   if (LG) { for (let d = LG.lo; d <= LG.hi; d++) o.push(line(LX(10 ** d), by0, LX(10 ** d), by1, 'var(--grid)', .8)); if (LG.g) o.push(line(LX(LG.g), by0, LX(LG.g), by1, '#c4242a', 1, 'stroke-dasharray="4 2"')); }
   for (const [p, X] of [[P.n, NX, C.np], [P.su, SX, C.sp], [P.w, AX, C.ap]].filter(r => r[2])) p.grid.forEach(v => o.push(line(X(v), by0, X(v), by1, 'var(--grid)', p.lab.includes(v) ? .8 : .5)));
-  const tick = S.units === 'ft' ? 5 : 1, minor = S.units === 'ft' ? 1 : .5;
+  const fine = D <= (S.units === 'ft' ? 10 : 3), tick = S.units === 'ft' ? (fine ? 1 : 5) : fine ? .5 : 1, minor = S.units === 'ft' ? (fine ? .5 : 1) : fine ? .1 : .5;   // a shallow page is marked finer
   for (let v = Math.ceil(d0 / minor) * minor; v <= d1 + 1e-9; v += minor) {
     const yy = by0 + (v - d0) * k, major = Math.abs(v / tick - Math.round(v / tick)) < 1e-6;
     o.push(line(C.depth.x + C.depth.w - (major ? 7 : 4), yy, C.depth.x + C.depth.w, yy, 'var(--ink)', .6));
