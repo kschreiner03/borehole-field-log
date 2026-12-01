@@ -148,6 +148,29 @@ app.whenReady().then(async () => {
     expect(r.chk, 'the checker does not flag a layer with no CSSC class in a CSSC project');
   });
 
+  await check('project soil classification: the soil drop-downs and the layers table offer only that system, plus topsoil, fill, peat and bedrock', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
+      const b = sortedList().find(x => x.status !== 'issued' && x.layers.length > 2); S.sel = b.id; S.dtab = 'soil'; S.layer = 0; S.lstep = { id: b.layers[0].id, k: 'uscs' };
+      const look = async cls => {
+        setProjMeta(curProj(), { cls }); S.lstep = { id: b.layers[0].id, k: 'uscs' }; goTab('edit'); await w(400);
+        const vals = s => [...document.querySelectorAll(s + ' option')].map(o => o.value).filter(Boolean), soil = vals('#ld-uscs'), tex = vals('#ld-texture');
+        const col = k => SHEETS.layers.cols.find(c => c[0] === k), code = col('uscs')[3](), shown = col('texture')[3](), names = Object.entries(col('texture')[4]).filter(([, v]) => shown.includes(v)).map(([k]) => k);
+        const sys = v => v.includes('|') ? v.split('|')[0] : 'sym';
+        return { soil: [...new Set(soil.map(sys))].sort().join(), symbols: soil.filter(v => !v.includes('|')), tex: [...new Set(tex.map(sys))].sort().join(), code, names: [...new Set(names.map(sys))].sort().join() };
+      };
+      const cs = await look('cssc'), us = await look('uscs'), astm = await look('astm'), none = await look('');
+      return { cs, us, astm, none };
+    })()`);
+    const keep = ['TOP', 'FILL', 'PT'];
+    expect(r.cs.soil === 'cssc,sym' && keep.every(k => r.cs.symbols.includes(k)) && !r.cs.symbols.includes('CL') && !r.cs.symbols.includes('SM'), 'CSSC soil list: ' + r.cs.soil + ' ' + r.cs.symbols.join());
+    expect(r.cs.tex === 'cssc' && r.cs.names === 'cssc', 'CSSC texture lists: ' + r.cs.tex + ' / ' + r.cs.names);
+    expect(!r.cs.code.includes('CL') && r.cs.code.includes('TOP'), 'CSSC layers table soil codes: ' + r.cs.code.join());
+    expect(r.us.soil === 'cfem,sym' && r.us.symbols.includes('CL') && r.us.tex === 'cfem' && r.us.code.includes('CL'), 'USCS lists: ' + JSON.stringify(r.us).slice(0, 300));
+    expect(r.astm.soil === 'astm,sym' && !r.astm.symbols.includes('CL') && r.astm.tex === 'astm', 'ASTM lists: ' + r.astm.soil + ' ' + r.astm.tex);
+    expect(r.none.soil.split(',').length >= 5, 'with no classification every system should be offered: ' + r.none.soil);
+  });
+
   await check('wording across a project: the same word written two ways is flagged', async run => {
     const r = await run(`(() => {
       loadLloydExample(); const [a, c] = projList().filter(x => x.layers.length);

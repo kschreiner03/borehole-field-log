@@ -3250,6 +3250,9 @@ function projMeta(name) {
 const CLS_SYS = { '': 'Not set: read each line as typed', uscs: 'CFEM / Modified USCS group symbols', cssc: 'CSSC texture classes', both: 'CSSC texture classes with USCS group symbols', astm: 'ASTM D2487 group names', bs: 'BS 5930', aashto: 'AASHTO' };
 const CLS_SHORT = { uscs: 'USCS', cssc: 'CSSC', both: 'CSSC + USCS', astm: 'ASTM D2487', bs: 'BS 5930', aashto: 'AASHTO' };
 const projCls = (name = curProj()) => projMeta(name).cls;
+/* what the soil lists offer in a classification: its own names, and the soils every system logs (topsoil, fill, peat, bedrock) */
+const clsTexOk = (k, sys = projCls()) => !sys || (sys === 'uscs' ? k === 'cfem' : sys === 'both' ? k === 'cssc' : k === sys);
+const clsSymOk = (k, sys = projCls()) => !sys || sys === 'uscs' || sys === 'both' || !!SOILS[k]?.nonUscs || k === 'PT';
 const clsSelect = (id, v, dis = '') => `<select id="${id}"${dis}>${Object.entries(CLS_SYS).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 /* after the classification changes: the layers whose typed text now reads as another soil, shown, then read again if the person agrees */
 function clsReread(nm) {
@@ -4108,7 +4111,7 @@ const isCalc = t => t.startsWith('calc');
 const plainDesc = l => { const d = composeDesc(l); return d.name ? d.name + (d.body ? ', ' + d.body : '') : d.text; };
 const SHEETS = {
   layers: { name: 'Soil layers', key: 'layers', by: 'top', cols: [
-    ['top', 'From', 'depth'], ['bottom', 'To', 'depth'], ['uscs', 'Soil type', 'code', () => Object.keys(SOILS)],
+    ['top', 'From', 'depth'], ['bottom', 'To', 'depth'], ['uscs', 'Soil type', 'code', () => Object.keys(SOILS).filter(k => clsSymOk(k))],
     ['mods', 'Modifiers', 'text', () => MOD_CHIPS], ['consistency', 'Consistency / compactness', 'pick', () => [...COHESIVE, ...GRANULAR, ...WEATHERING].filter(Boolean)],
     ['moisture', 'Moisture', 'pick', () => MOISTURE.filter(Boolean)], ['colour', 'Colour', 'text', () => [...document.querySelectorAll('#colours option')].map(o => o.value)],
     ['origin', 'Origin', 'pick', () => Object.values(ORIGINS).filter(Boolean), ORIGINS], ['other', 'Other features', 'text', () => OTHER_CHIPS], ['hz', 'Horizon', 'text', () => Object.keys(HORIZONS)],
@@ -4497,7 +4500,7 @@ const TEXTURES = {
     desc: { 'A-1-a': 'stone fragments, gravel and sand', 'A-1-b': 'gravel and sand', 'A-2-4': 'silty gravel and sand', 'A-2-5': 'silty gravel and sand', 'A-2-6': 'clayey gravel and sand', 'A-2-7': 'clayey gravel and sand', 'A-3': 'fine sand', 'A-4': 'silty soil', 'A-5': 'elastic silty soil', 'A-6': 'clayey soil', 'A-7-5': 'elastic clayey soil', 'A-7-6': 'high-plasticity clayey soil' } },
 };
 const texOf = l => { if (!l?.texture) return null; const [sys, ...rest] = l.texture.split('|'); const name = rest.join('|'); return TEXTURES[sys] ? { sys, name } : null; };
-SHEETS.layers.cols.splice(SHEETS.layers.cols.findIndex(c => c[0] === 'desc'), 0, ['texture', 'Soil name (CSSC, CFEM, ASTM…)', 'pick', () => Object.values(TEX_ALL()), TEX_ALL()]);   // the layers table: any naming system
+SHEETS.layers.cols.splice(SHEETS.layers.cols.findIndex(c => c[0] === 'desc'), 0, ['texture', 'Soil name (CSSC, CFEM, ASTM…)', 'pick', () => Object.entries(TEX_ALL()).filter(([k]) => clsTexOk(k.split('|')[0])).map(([, v]) => v), TEX_ALL()]);   // the layers table: any naming system
 /* principal and secondary soil kinds named by a texture class, for its graphic pattern */
 function textureKinds(t) {
   if (!t) return null;
@@ -5195,7 +5198,7 @@ function logSVG(b, W) {
 const opt = (list, v, labels) => list.map(o => `<option value="${esc(o)}" ${String(o) === String(v ?? '') ? 'selected' : ''}>${esc(labels ? labels[o] ?? o : o || '—')}</option>`).join('');
 const withCur = (list, v) => v && !list.includes(v) ? [...list, v] : list;
 const soilOpts = v => `<option value="">—</option>` + [['Coarse-grained', 'coarse'], ['Fine-grained and organic', 'fine'], ['Fill and topsoil', 'other'], ['Bedrock', 'rock']]
-  .map(([lab, g]) => `<optgroup label="${lab}">${Object.entries(SOILS).filter(([, s]) => s.group === g).map(([k, s]) => `<option value="${k}" ${k === (v || '').toUpperCase() ? 'selected' : ''}>${esc(symLabel(k, s))}</option>`).join('')}</optgroup>`).join('');
+  .map(([lab, g]) => [lab, Object.entries(SOILS).filter(([k, s]) => s.group === g && (clsSymOk(k) || k === (v || '').toUpperCase()))]).filter(([, L]) => L.length).map(([lab, L]) => `<optgroup label="${lab}">${L.map(([k, s]) => `<option value="${k}" ${k === (v || '').toUpperCase() ? 'selected' : ''}>${esc(symLabel(k, s))}</option>`).join('')}</optgroup>`).join('');
 const numIn = (id, attrs, v) => `<input id="${id}" type="number" step="any" inputmode="decimal" ${attrs} value="${esc(v ?? '')}">`;
 const ICON = {
   add: '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>',
@@ -5474,9 +5477,9 @@ function layerDetail(b) {
     const custom = typed && splitTerms(l[k] || '').some(t => !(full || all).some(x => x.toLowerCase() === t.toLowerCase())), showBox = typed && (S.lstepType?.has(k) || custom);
     const fresh = showBox && splitTerms(l[k] || '').some(t => !myButtons(k, BTN_BUILTIN()[k]).some(x => x.toLowerCase() === t.toLowerCase()));
     if (k === 'uscs') {   // a dropdown of every symbol; the person's own list, or the ones they use most, first
-      const mine = myBtnAll().uscs?.length ? myBtnAll().uscs.filter(c => SOILS[c]) : Object.entries(use.uscs || {}).sort((a, c) => c[1] - a[1]).map(x => x[0]).filter(c => SOILS[c]).slice(0, 6);
+      const mine = (myBtnAll().uscs?.length ? myBtnAll().uscs.filter(c => SOILS[c]) : Object.entries(use.uscs || {}).sort((a, c) => c[1] - a[1]).map(x => x[0]).filter(c => SOILS[c]).slice(0, 6)).filter(c => clsSymOk(c));
       const top = mine.length ? `<optgroup label="${myBtnAll().uscs?.length ? 'Your list' : 'Most used'}" data-mine="1">${mine.map(c => `<option value="${c}">${esc(symLabel(c, SOILS[c]))}</option>`).join('')}</optgroup>` : '';
-      const cs = Object.entries(TEXTURES).filter(([k]) => k !== 'usda').map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.map(n => `<option value="${k}|${esc(n)}" ${!l.uscs && l.texture === k + '|' + n ? 'selected' : ''}>${esc(texOptLabel(k, n))}</option>`).join('')}</optgroup>`).join('');   // every naming system, after the group symbols
+      const cs = Object.entries(TEXTURES).filter(([k]) => k !== 'usda' && (clsTexOk(k) || (l.texture || '').startsWith(k + '|'))).map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.filter(n => clsTexOk(k) || l.texture === k + '|' + n).map(n => `<option value="${k}|${esc(n)}" ${!l.uscs && l.texture === k + '|' + n ? 'selected' : ''}>${esc(texOptLabel(k, n))}</option>`).join('')}</optgroup>`).join('');   // every naming system, after the group symbols
       return `<div class="qd-row lstep" data-step="uscs">${head}<div class="lstep-b"><select ${at('uscs')} ${dis} aria-label="Soil type" style="max-width:420px">${soilOpts(l.uscs).replace('<option value="">—</option>', `<option value="">Choose the soil type…</option>${top}`)}${cs}</select></div></div>`;
     }
     const btns = k === 'consistency' && !states.length ? '<span class="note">Pick a soil first.</span>' : (single ? qp(k, list, k === 'origin' ? ORIGINS : k === 'consistency' ? CONS_LABEL : null) : multi(k, list)) + extra;
@@ -5496,7 +5499,7 @@ function layerDetail(b) {
     <div class="fields">
       ${fld('Horizon (CSSC)', `<input type="text" list="hz-list" ${at('hz')} value="${esc(l.hz || '')}" placeholder="e.g. Ah, Bm, Ck" ${dis}><datalist id="hz-list">${Object.entries(HORIZONS).map(([k, v]) => `<option value="${k}" label="${esc(v)}">`).join('')}</datalist>`)}
       ${fld('Horizon meaning', `<div class="out" id="ld-hz-out" style="padding-top:6px">${esc(hzMeaning(l.hz) || '—')}</div>`)}
-      ${fld('Texture / soil name', `<select ${at('texture')} ${dis}><option value="">—</option>${Object.entries(TEXTURES).map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.map(n => `<option value="${k}|${esc(n)}" ${l.texture === k + '|' + n ? 'selected' : ''}>${esc(k === 'aashto' ? `${n} – ${v.desc[n]}` : k === 'cssc' ? csscOptLabel(n) : n)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'wide')}
+      ${fld('Texture / soil name', `<select ${at('texture')} ${dis}><option value="">—</option>${Object.entries(TEXTURES).filter(([k]) => clsTexOk(k) || (l.texture || '').startsWith(k + '|')).map(([k, v]) => `<optgroup label="${esc(v.name)}">${v.list.filter(n => clsTexOk(k) || l.texture === k + '|' + n).map(n => `<option value="${k}|${esc(n)}" ${l.texture === k + '|' + n ? 'selected' : ''}>${esc(k === 'aashto' ? `${n} – ${v.desc[n]}` : k === 'cssc' ? csscOptLabel(n) : n)}</option>`).join('')}</optgroup>`).join('')}</select>`, 'wide')}
       ${fld('Cross-section unit', `<input type="text" list="units-list" ${at('unit')} value="${esc(l.unit || '')}" placeholder="${esc(defaultUnit(l))}" ${dis}><datalist id="units-list">${[...new Set(sortedList().flatMap(x => x.layers.map(defaultUnit)))].map(u => `<option value="${esc(u)}">`).join('')}</datalist>`, 'wide')}
       ${i > 0 ? `<div class="fld wide"><label style="display:flex;align-items:center;gap:6px" title="Logged as a change within the layer above: a dashed boundary and a note with only what changed, e.g. – grey, wet"><input type="checkbox" ${at('sub')} ${l.sub ? 'checked' : ''} ${dis}><span style="white-space:nowrap">Part of the unit above</span></label></div>` : ''}
       ${i > 0 && l.sub ? `<div class="fld wide"><label for="ld-note">Note on the log</label><input type="text" ${at('note')} value="${esc(l.note || '')}" placeholder="${esc(changeNote(l, b.layers[i - 1]))}  (blank: what changed)" ${dis}></div>` : ''}
