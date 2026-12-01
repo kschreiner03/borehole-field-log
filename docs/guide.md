@@ -115,7 +115,7 @@ A borehole is logged on four tabs, top to bottom: details, soil, samples, then w
 
 Fill in, at least: borehole name, date started (and finished), logged by, drilling contractor and rig, method (for example solid-stem auger, 150 mm), hammer type and its energy ratio (for SPT corrections), coordinates (easting and northing, or latitude and longitude), the coordinate system, ground elevation and its datum, and the termination reason (for example target depth reached, auger refusal).
 
-- **Soil classification (CSSC great group) and subgroup:** for soil-science logs, for example Orthic + Gray Luvisol.
+- **CSSC great group (soil profile) and subgroup:** for soil-science logs, for example Orthic + Gray Luvisol. This names the soil profile; it does not set how layers are classified (that is the project's **Soil classification**, section 3.4).
 - **Photos:** add core, site and sample photos here. They are kept in the project file.
 
 ### 3.3 Soil layers: three ways to log
@@ -155,7 +155,7 @@ The **Soil** list holds every naming system. Pick from it, or type the symbol or
 | BS 5930 / EN ISO 14688 | sandy CLAY, MADE GROUND | UK-style logs |
 | AASHTO M 145 | A-2-4, A-6 | Road and subgrade work |
 
-- Set the project's **Soil classification** in **File › New project…** or **File › Project details…**: CSSC, USCS/CFEM, CSSC with USCS, ASTM D2487, BS 5930 or AASHTO. The status bar shows it. The **Soil** and **Texture / soil name** lists and the layers table then offer only that system's names, plus topsoil, fill, peat and bedrock, which every system logs. A layer already logged in another system keeps its soil until you change it.
+- Set the project's **Soil classification** in **File › New project…** or **File › Project details…**: CSSC, USCS/CFEM, CSSC with USCS, ASTM D2487, BS 5930 or AASHTO. The status bar and the top of **Soil layers** show it; click **Classification: …** there to change it. The **Soil** and **Texture / soil name** lists and the layers table then offer only that system's names, plus topsoil, fill, peat and bedrock, which every system logs. A layer already logged in another system keeps its soil until you change it.
 - Typed codes are read in that system. In a **CSSC** project, CL is clay loam and SC is sandy clay; a USCS symbol such as SM gets a note under the box. In a **USCS** project, CSSC codes are not read. **CSSC with USCS** takes both, e.g. `SiCL (CL)`.
 - With no classification set, **CL and SC** mean the USCS symbols (lean clay, clayey sand), as before; for CSSC clay loam or sandy clay, pick it from the list or type the name.
 - Changing the classification lists the layers that would read as another soil, and reads them again if you agree. **Check log** flags layers that are not in the project's classification, and a word written two ways across the project (`grey-brown` and `grey brown`).

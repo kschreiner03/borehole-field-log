@@ -1678,6 +1678,7 @@ body.side-off .shell { --sidebar-width: 0px; } body.side-off .side { display: no
 /* typing layers on the log page */
 .lt-box { display: flex; flex-direction: column; gap: 4px; margin-bottom: 0; padding-bottom: 10px; border-bottom: 1px solid var(--rule); } .lt-box label, .lt-new label { font: 600 12.5px var(--f-body); }
 .lt-box input, .lt-new input { width: 100%; font: 13px var(--f-mono, monospace); } .lt-box .note { margin: 0; font-size: 12px; }
+.cls-now { font-size: 12.5px; margin-left: 4px; }
 .copyl { display: grid; gap: 1px; max-height: 60vh; overflow-y: auto; overflow-x: hidden; } .copyl h4 { margin: 10px 0 2px; font: 600 12.5px var(--f-body); } .copyl h4:first-child { margin-top: 0; }
 .copyl-b { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 5px 6px; font: inherit; color: var(--ink); border-radius: var(--r-sm); cursor: pointer; } .copyl-b:hover, .copyl-b:focus-visible { background: var(--hover); } .copyl-d { color: var(--muted); font-variant-numeric: tabular-nums; }
 #lt-read .ltm-line { display: block; font: 13px var(--f-mono, monospace); line-height: 1.9; color: var(--ink); white-space: pre-wrap; } #lt-read .lt-sys { display: block; color: var(--warn); } #lt-read .lt-sum { display: block; }
@@ -5246,13 +5247,13 @@ function editHTML(b) {
         ${fld('Elevation datum', sel('datum', DATUMS, b.datum))}
         <h4 class="fg-h">Completion and soil classification</h4>
         ${fld('Termination', sel('termination', TERMINATION, b.termination))}
-        ${fld('Soil classification (CSSC great group)', `<select id="f-csscGG" data-f="csscGG"><option value="">—</option>${Object.entries(CSSC).map(([o, gs]) => `<optgroup label="${o} order">${gs.map(g => `<option ${b.csscGG === g ? 'selected' : ''}>${g}</option>`).join('')}</optgroup>`).join('')}</select>`, 'w2')}
+        ${fld('CSSC great group (soil profile)', `<select id="f-csscGG" data-f="csscGG"><option value="">—</option>${Object.entries(CSSC).map(([o, gs]) => `<optgroup label="${o} order">${gs.map(g => `<option ${b.csscGG === g ? 'selected' : ''}>${g}</option>`).join('')}</optgroup>`).join('')}</select>`, 'w2')}
         ${fld('CSSC subgroup', `<input id="f-csscSub" type="text" list="cssc-sub" data-f="csscSub" value="${esc(b.csscSub || '')}" placeholder="e.g. Orthic"><datalist id="cssc-sub">${csscSubOpts(b.csscGG)}</datalist>`)}
         ${fld('Remarks', `<textarea id="f-notes" data-f="notes">${esc(b.notes || '')}</textarea>`, 'wide')}
       </div></div>
     </section>
     <section class="sec" id="sec-layers">
-      <header><h3>Soil layers <span class="issues" id="issues"></span></h3>
+      <header><h3>Soil layers <span class="issues" id="issues"></span></h3><button type="button" class="btn link cls-now" data-act="cls-set" title="The project's soil classification: typed codes and the soil lists follow it">Classification: ${projCls() ? esc(CLS_SHORT[projCls()]) : 'not set'}</button>
         <div class="mini-tools">${tbtn('l-add', 'add', 'Add layer', 'Add a layer below the selected one')}<span class="tb-sep" aria-hidden="true"></span><button class="tb" data-act="grid-bh" title="Type this borehole's layers in a spreadsheet grid: Tab and Enter move between cells, paste from Excel">${ICON.num}Edit as grid</button></div></header>
       <div class="body layers-split">
         <div class="scroll-x" style="max-height:520px;overflow:auto"><table class="lgrid" id="lgrid">${layerRows(b)}</table></div>
@@ -18889,6 +18890,7 @@ document.addEventListener('click', e => {
     case 'projects': closeProjPop(); S.tab = 'projects'; S.gpPanel = null; render(); break;
     case 'proj-switch': projSwitchPop(e.target.closest('[data-act]')); break;
     case 'proj-details': closeProjPop(); openProjDetails(curProj()); break;
+    case 'cls-set': openProjDetails(curProj()); $('#pd-cls')?.focus(); break;
     case 'pd-save': saveProjDetails(); break;
     case 'np-save': {
       const name = $('#np-name').value.trim(); if (!name) { $('#np-name').classList.add('bad'); $('#np-name').focus(); return; }

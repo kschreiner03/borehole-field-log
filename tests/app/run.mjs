@@ -162,6 +162,12 @@ app.whenReady().then(async () => {
       const cs = await look('cssc'), us = await look('uscs'), astm = await look('astm'), none = await look('');
       return { cs, us, astm, none };
     })()`);
+    const shown = await run(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); setProjMeta(curProj(), { cls: 'cssc' }); S.dtab = 'soil'; goTab('edit'); await w(400);
+      const h = document.querySelector('#sec-layers header')?.textContent || '', btn = document.querySelector('#sec-layers [data-act="cls-set"]'); btn?.click(); await w(300);
+      const focused = document.activeElement?.id; closeOverlay(); S.dtab = 'details'; goTab('edit'); await w(300);
+      return { h, btn: !!btn, focused, gg: [...document.querySelectorAll('label')].map(l => l.textContent).filter(t => /great group/i.test(t)) }; })()`);
+    expect(/CSSC/.test(shown.h) && shown.btn && shown.focused === 'pd-cls', 'the Soil layers section does not show and change the classification: ' + JSON.stringify(shown));
+    expect(shown.gg.length && shown.gg.every(t => !/^Soil classification/i.test(t)), 'the great group field is still called Soil classification: ' + shown.gg.join());
     const keep = ['TOP', 'FILL', 'PT'];
     expect(r.cs.soil === 'cssc,sym' && keep.every(k => r.cs.symbols.includes(k)) && !r.cs.symbols.includes('CL') && !r.cs.symbols.includes('SM'), 'CSSC soil list: ' + r.cs.soil + ' ' + r.cs.symbols.join());
     expect(r.cs.tex === 'cssc' && r.cs.names === 'cssc', 'CSSC texture lists: ' + r.cs.tex + ' / ' + r.cs.names);
