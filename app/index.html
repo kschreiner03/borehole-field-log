@@ -2492,6 +2492,30 @@ function latLonOf(b) {
   return utmToLatLon(b.easting, b.northing, +z[1]);
 }
 
+/* latitude and longitude on the Details tab: the borehole's own UTM zone, else the project's; 0 when it is stored as latitude and longitude, null for 3TM */
+const bhZone = b => { const c = String(b.crs || ''); if (!c) return crsZone(); const z = /zone\s*(\d{1,2})/i.exec(c); return z ? +z[1] : /lat|long/i.test(c) ? 0 : null; };
+function bhLL(b) {
+  if (b.easting == null || b.northing == null) return null;
+  const z = bhZone(b); return z === 0 ? [b.northing, b.easting] : z ? utmToLL(b.easting, b.northing, z) : null;
+}
+function llShow(b) { const ll = bhLL(b), la = $('#f-lat'), lo = $('#f-lon'); if (la && document.activeElement !== la) la.value = ll ? ll[0].toFixed(6) : ''; if (lo && document.activeElement !== lo) lo.value = ll ? ll[1].toFixed(6) : ''; }
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset?.ll) return; const b = cur(); if (!editable(b)) return;
+  const la = $('#f-lat'), lo = $('#f-lon'); if (!la || !lo) return;
+  const both = t === la && /\d\s*[,;]\s*-?\d|\d\s+-\d/.test(la.value), q = both ? la.value : la.value.trim() && lo.value.trim() ? la.value + ', ' + lo.value : '';
+  if (!q) return;   // the other half comes next
+  const p = parseCoords(q);
+  if (p.error || !/latitude|degrees/.test(p.kind)) { t.classList.add('bad'); toast('Type latitude and longitude in decimal degrees, e.g. 53.276512 and -110.004321.'); return; }
+  const z = bhZone(b); if (z == null) { toast('This borehole is in ' + b.crs + '. Change its coordinate system to UTM, or convert it in Toolbox › Coordinates.'); return; }
+  la.classList.remove('bad'); lo.classList.remove('bad');
+  if (z === 0) { b.easting = +p.lon.toFixed(7); b.northing = +p.lat.toFixed(7); }
+  else { const c = b.crs ? { zone: z, ...Object.fromEntries(['e', 'n'].map((k, i) => [k, +llToUtm(p.lat, p.lon, z)[i].toFixed(2)])) } : coordsToProject(p), warn = coordsWarn(p, { ...c, fresh: !b.crs && c.fresh });
+    b.easting = c.e; b.northing = c.n; if (!b.crs) { b.crs = 'UTM NAD83(CSRS) Zone ' + c.zone; const f = $('#f-crs'); if (f) f.value = b.crs; } if (warn) toast(warn.trim()); }
+  for (const k of ['easting', 'northing']) { const f = $('#f-' + k); if (f) f.value = b[k]; }
+  la.value = p.lat.toFixed(6); lo.value = p.lon.toFixed(6);
+  logChange(b, 'Borehole details'); store.save(b); renderFacts(b); renderList(sortedList());
+});
+
 /* ---------- persistence ---------- */
 const store = {
   timers: {}, chain: {}, localTimer: null,
@@ -5240,11 +5264,13 @@ function editHTML(b) {
         ${fld('Logged by', inp('logger', b.logger))}
         ${fld('Reviewed by', inp('reviewer', b.reviewer))}
         <h4 class="fg-h">Location and elevation</h4>
+        ${fld('Latitude', `<input id="f-lat" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-ll="lat" value="${bhLL(b) ? bhLL(b)[0].toFixed(6) : ''}" placeholder="53.276512" title="Decimal degrees (or paste latitude, longitude). Sets the easting and northing.">`)}
+        ${fld('Longitude', `<input id="f-lon" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-ll="lon" value="${bhLL(b) ? bhLL(b)[1].toFixed(6) : ''}" placeholder="-110.004321" title="Decimal degrees, west negative (a positive value is read as west). Sets the easting and northing.">`)}
+        ${fld(`Ground elevation (${L})`, inp('elevation', f(b.elevation, 3), 'number'))}
         ${fld('Easting', inp('easting', b.easting ?? '', 'number'))}
         ${fld('Northing', inp('northing', b.northing ?? '', 'number'))}
-        ${fld('Coordinate system', `<input id="f-crs" type="text" list="crs-list" data-f="crs" value="${esc(b.crs || '')}"><datalist id="crs-list">${CRS.filter(Boolean).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`, 'w2')}
-        ${fld(`Ground elevation (${L})`, inp('elevation', f(b.elevation, 3), 'number'))}
         ${fld('Elevation datum', sel('datum', DATUMS, b.datum))}
+        ${fld('Coordinate system', `<input id="f-crs" type="text" list="crs-list" data-f="crs" value="${esc(b.crs || '')}"><datalist id="crs-list">${CRS.filter(Boolean).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`, 'w2')}
         <h4 class="fg-h">Completion and soil classification</h4>
         ${fld('Termination', sel('termination', TERMINATION, b.termination))}
         ${fld('CSSC great group (soil profile)', `<select id="f-csscGG" data-f="csscGG"><option value="">—</option>${Object.entries(CSSC).map(([o, gs]) => `<optgroup label="${o} order">${gs.map(g => `<option ${b.csscGG === g ? 'selected' : ''}>${g}</option>`).join('')}</optgroup>`).join('')}</select>`, 'w2')}
@@ -5561,6 +5587,7 @@ function onField(e) {
     b[k] = v;
     if (k === 'name') renderList(sortedList());
     if (k === 'elevation') refreshWaterOut(b);
+    if (k === 'easting' || k === 'northing' || k === 'crs') llShow(b);
     if (k === 'csscGG') { const dl = $('#cssc-sub'); if (dl) dl.innerHTML = csscSubOpts(v); }
   } else if (t.dataset.wf) {
     const k = t.dataset.wf;

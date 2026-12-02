@@ -113,7 +113,7 @@ A borehole is logged on four tabs, top to bottom: details, soil, samples, then w
 
 ### 3.2 Details & photos
 
-Fill in, at least: borehole name, date started (and finished), logged by, drilling contractor and rig, method (for example solid-stem auger, 150 mm), hammer type and its energy ratio (for SPT corrections), coordinates (easting and northing, or latitude and longitude), the coordinate system, ground elevation and its datum, and the termination reason (for example target depth reached, auger refusal).
+Fill in, at least: borehole name, date started (and finished), logged by, drilling contractor and rig, method (for example solid-stem auger, 150 mm), hammer type and its energy ratio (for SPT corrections), coordinates (easting and northing, or latitude and longitude), the coordinate system, ground elevation and its datum, and the termination reason (for example target depth reached, auger refusal). Latitude and longitude are in decimal degrees (a positive longitude is read as west, and you can paste “53.28, -110.01” into Latitude); typing them fills the UTM easting and northing, and typing an easting and northing updates them.
 
 - **CSSC great group (soil profile) and subgroup:** for soil-science logs, for example Orthic + Gray Luvisol. This names the soil profile; it does not set how layers are classified (that is the project's **Soil classification**, section 3.4).
 - **Photos:** add core, site and sample photos here. They are kept in the project file.

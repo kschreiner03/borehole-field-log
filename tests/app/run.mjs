@@ -148,6 +148,28 @@ app.whenReady().then(async () => {
     expect(r.chk, 'the checker does not flag a layer with no CSSC class in a CSSC project');
   });
 
+  await check('borehole details: latitude and longitude in decimal degrees, kept in step with the UTM easting and northing', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
+      const b = sortedList().find(x => x.status !== 'issued' && /zone\\s*\\d/i.test(x.crs || '') && x.easting != null); S.sel = b.id; S.dtab = 'details'; goTab('edit'); await w(400);
+      const la = document.querySelector('#f-lat'), lo = document.querySelector('#f-lon'), zone = +/zone\\s*(\\d+)/i.exec(b.crs)[1], [tla, tlo] = utmToLL(b.easting, b.northing, zone);
+      const shown = [la?.value, lo?.value];
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+      set(la, '53.276512'); set(lo, '-110.004321'); await w(200);
+      const [e, n] = llToUtm(53.276512, -110.004321, zone), moved = [b.easting, b.northing], boxes = [+document.querySelector('#f-easting').value, +document.querySelector('#f-northing').value];
+      set(lo, '110.004321'); await w(150); const west = b.easting;
+      set(la, '53.28, -110.01'); await w(200); const pasted = [la.value, lo.value, b.easting];
+      const fe = document.querySelector('#f-easting'); fe.value = String(b.easting + 100); fe.dispatchEvent(new Event('input', { bubbles: true })); await w(200); const back = lo.value;
+      return { shown, tla, tlo, e, n, moved, boxes, west, pasted, back, before: pasted[1] };
+    })()`);
+    expect(r.shown[0] && Math.abs(+r.shown[0] - r.tla) < 1e-6 && Math.abs(+r.shown[1] - r.tlo) < 1e-6, 'latitude and longitude not shown from the UTM: ' + JSON.stringify(r.shown) + ' vs ' + r.tla + ', ' + r.tlo);
+    expect(Math.abs(r.moved[0] - r.e) < .01 && Math.abs(r.moved[1] - r.n) < .01, 'typing latitude and longitude did not set the easting and northing: ' + r.moved + ' vs ' + r.e + ', ' + r.n);
+    expect(Math.abs(r.boxes[0] - r.e) < .01 && Math.abs(r.boxes[1] - r.n) < .01, 'the easting and northing boxes did not follow: ' + r.boxes);
+    expect(Math.abs(r.west - r.e) < .01, 'a positive longitude should be read as west: ' + r.west);
+    expect(Math.abs(+r.pasted[0] - 53.28) < 1e-6 && Math.abs(+r.pasted[1] + 110.01) < 1e-6, 'pasting "lat, lon" into Latitude did not fill both: ' + r.pasted);
+    expect(+r.back !== +r.before, 'changing the easting did not update the longitude');
+  });
+
   await check('project soil classification: the soil drop-downs and the layers table offer only that system', async run => {
     const r = await run(`(async () => {
       const w = ms => new Promise(r => setTimeout(r, ms)); loadLloydExample(); await w(300);
