@@ -8,273 +8,185 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,800;112,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root { --ink: #1d1b17; --muted: #5f5a50; --paper: #f7f3ea; --sheet: #fffdf8; --rule: rgba(29,27,23,.32); --hair: rgba(29,27,23,.13);
-  --accent: #2f6fa3; --accent-ink: #fff; --accent-deep: #24587f; --tint: rgba(47,111,163,.08); --plume: #c2412b;
-  --sans: "Archivo", system-ui, sans-serif; --mono: "Archivo", system-ui, sans-serif; --m: clamp(16px, 3.2vw, 40px); --w: 1240px; color-scheme: light; }
+:root { --ink: #1d1b17; --muted: #5f5a50; --paper: #f7f3ea; --card: #fffdf8; --hair: rgba(29,27,23,.13); --rule: rgba(29,27,23,.28);
+  --accent: #2f6fa3; --accent-deep: #24577f; --w: 1160px; --m: clamp(18px, 4vw, 40px); }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; color: var(--ink); background: #1c2747; font: 400 17px/1.55 var(--sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-x: clip; }
-a { color: inherit; } img { display: block; max-width: 100%; height: auto; }
-h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; } p { margin: 0; }
-:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
-.sheet { max-width: var(--w); margin: 0 auto; padding: 0 var(--m); }
-.frame { background: var(--sheet); border: 1.5px solid var(--rule); }
-.lbl { font-size: 14px; color: var(--muted); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 22px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; font: 800 16px/1 var(--sans); text-decoration: none; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 Archivo, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent-deep); }
+img { max-width: 100%; height: auto; display: block; }
+h1, h2, h3 { line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 800; }
+h3 { font-size: 22px; font-weight: 800; }
+.wrap { max-width: var(--w); margin: 0 auto; padding: 0 var(--m); }
+.lbl { display: block; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 12px 22px; border-radius: 8px; transition: background .15s; }
 .btn:hover { background: var(--accent-deep); }
-.btn[aria-disabled="true"] { background: var(--hair); color: var(--muted); pointer-events: none; }
-#world { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
-#world text.wl { font: 800 34px var(--sans); fill: #fffaf0; } #world text.st { font: 800 22px var(--sans); fill: #1d1b17; }
-#world text.pl { font: 800 46px var(--sans); fill: #1d1b17; } #world text.ps { font: 400 38px var(--sans); fill: #1d1b17; } #world text.pt { font: 800 44px var(--sans); fill: #1d1b17; }
-main, footer { position: relative; z-index: 1; }
-.top { position: fixed; top: 0; left: 0; right: 0; z-index: 5; }
-.top .sheet { display: flex; align-items: center; gap: 18px; min-height: 64px; }
-.mark { display: flex; align-items: center; gap: 10px; font-weight: 800; text-decoration: none; color: #fffaf0; margin-right: auto; text-shadow: 0 1px 10px rgba(20,22,40,.4); }
-.mark img { width: 28px; height: 28px; }
-.top nav { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(20,22,40,.42); backdrop-filter: blur(10px); }
-.top nav a { padding: 8px 14px; border-radius: 999px; text-decoration: none; font-size: 14px; color: #fffaf0; }
-.top nav a:hover { background: rgba(255,250,240,.16); }
-.top .btn { min-height: 40px; font-size: 14px; padding: 0 16px; }
-#story { position: relative; }
-.ch { position: relative; z-index: 2; }
-.hero { min-height: 100svh; display: flex; align-items: flex-end; padding-bottom: clamp(40px, 9vh, 96px); color: #fffaf0; }
-.hero h1 { font-size: clamp(2.6rem, .6rem + 7vw, 7.2rem); line-height: .92; letter-spacing: -0.045em; font-stretch: 112%; text-shadow: 0 2px 30px rgba(20,22,40,.35); }
-.hero h1 span { display: block; }
-.hero .sub { margin-top: 22px; max-width: 44ch; font-size: clamp(17px, 1.1vw + 10px, 20px); text-shadow: 0 1px 16px rgba(20,22,40,.5); }
-.hero .act { margin-top: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.hero .meta { font-size: 14px; opacity: .9; } .hero .meta a { color: #fffaf0; }
-.hint { margin-top: 30px; font-size: 14px; opacity: .8; display: flex; align-items: center; gap: 10px; }
-.hint::before { content: ""; width: 1.5px; height: 34px; background: linear-gradient(#fffaf0, transparent); }
-.note-card { background: var(--paper); border-radius: 18px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(10,12,30,.28); max-width: 460px; display: grid; gap: 8px; }
-.note-card h2 { font-size: clamp(1.7rem, 1rem + 2.2vw, 2.8rem); letter-spacing: -0.035em; }
-.note-card p { color: var(--muted); }
-.note-card ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink); display: grid; gap: 4px; font-size: 15.5px; }
-.note-card .static-fig { margin-top: 8px; border-radius: 8px; background: #fff; padding: 8px; }
-.ch-block { padding: 12vh var(--m); display: flex; }
-.card .k { font-size: 13px; color: var(--muted); }
-.card .depth { display: flex; align-items: baseline; gap: 10px; } .card .depth b { font-size: 30px; letter-spacing: -0.02em; } .card .depth span { color: var(--muted); font-size: 14px; }
-.card .typed { font-size: 15.5px; line-height: 1.45; padding: 8px 12px; background: rgba(47,111,163,.08); border-left: 3px solid var(--accent); border-radius: 4px; overflow-wrap: anywhere; }
-.card .lread { font-size: 16.5px; line-height: 1.45; } .card .lread b { font-size: 19px; }
-.card .ev { display: grid; gap: 3px; font-size: 14.5px; border-top: 1px solid var(--hair); padding-top: 8px; } .card .ev:empty { display: none; } .card .ev .w { color: var(--accent); }
-/* the logs: three real pages from the app */
-.pages { display: flex; gap: 2vw; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
-.lpage { width: min(30vw, 380px); background: #fff; border-radius: 6px; box-shadow: 0 30px 70px rgba(10,12,30,.4); overflow: hidden; }
-.lpage img { width: 100%; }
-/* the app, on a laptop */
-.laptop { width: min(84vw, 1040px); margin: 0 auto; perspective: 1800px; }
-.lid { transform-origin: 50% 100%; background: #1b1d21; border-radius: 18px 18px 6px 6px; padding: 2.2% 2.2% 3%; box-shadow: 0 40px 90px rgba(10,12,30,.45); }
-.screen { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 4px; background: #fff; }
-.screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
-.base { height: clamp(10px, 1.6vw, 18px); margin: 0 -4%; background: linear-gradient(#d6d3cc, #a9a59c); border-radius: 0 0 22px 22px; position: relative; }
-.base::before { content: ""; position: absolute; left: 42%; right: 42%; top: 0; height: 40%; background: #bdb9b0; border-radius: 0 0 8px 8px; }
-.sdots { display: flex; gap: 8px; justify-content: center; margin-top: 18px; color: #fffaf0; font-size: 14px; }
-.sdots i { font-style: normal; padding: 4px 12px; border-radius: 999px; background: rgba(20,22,40,.4); opacity: .7; }
-.sdots i.on { background: #fffaf0; color: var(--ink); opacity: 1; }
-html.anim #story { height: 2900vh; }
-html.anim .ch { position: fixed; inset: 0; pointer-events: none; padding: 0; display: flex; }
-html.anim .ch > * { pointer-events: auto; }
-html.anim .hero { padding: 0 0 clamp(40px, 9vh, 96px); align-items: flex-end; }
-html.anim .hero > .sheet { width: 100%; }
-html.anim .ch-block { align-items: center; padding: 80px var(--m) 24px; }
-html.anim #ch-card { justify-content: flex-end; padding-right: max(var(--m), calc((100vw - var(--w)) / 2 + var(--m))); }
-html.anim #ch-sec, html.anim #ch-3d, html.anim #ch-map, html.anim #ch-out { align-items: flex-start; padding-top: 96px; padding-left: max(var(--m), calc((100vw - var(--w)) / 2 + var(--m))); }
-html.anim #ch-logs, html.anim #ch-app { flex-direction: column; align-items: center; justify-content: center; padding: 76px var(--m) 20px; }
-html.anim #ch-logs .note-card, html.anim #ch-app .note-card { max-width: 640px; text-align: center; padding: 16px 22px; }
-html.anim .pages { flex-wrap: nowrap; position: relative; height: 62vh; width: 100%; margin-top: 18px; }
-html.anim .lpage { --pw: min(28vw, 44vh, 400px); position: absolute; top: 0; width: var(--pw); left: calc(50% - var(--pw) / 2); margin: 0; }
-html.anim #ch-app .laptop { margin-top: 16px; width: min(84vw, 980px, 120vh); }
-html.anim .static-fig, html.anim .static-only { display: none; }
-html:not(.anim) #ch-card { display: none; }
-html:not(.anim) .lid { transform: none; }
-#after { position: relative; z-index: 1; padding: 30vh 0 0; display: grid; gap: clamp(80px, 22vh, 220px); }
-.panel { background: var(--paper); border-radius: 22px; box-shadow: 0 30px 80px rgba(8,10,28,.35); overflow: hidden; }
-#after section.try, #after section.get, #after section.faq { margin-top: 0; }
-.faq h2 { position: static !important; }
-.foot { margin: 0 auto 32px; position: relative; z-index: 1; }
-.credit { margin-top: 12px; font-size: 13px; color: rgba(255,250,240,.75); } .credit a { color: #fffaf0; }
-/* try it: type a layer, read the log line */
-.try { margin-top: clamp(64px, 9vw, 112px); }
-.try .frame { display: grid; grid-template-columns: 1fr 1fr; }
-.try .in { padding: 26px; border-right: 1.5px solid var(--rule); display: grid; gap: 14px; align-content: start; }
-.try h2 { font-size: clamp(1.5rem, 1rem + 1.6vw, 2.2rem); }
-.try label { font-size: 15px; color: var(--muted); }
-.try textarea { width: 100%; min-height: 6.5em; resize: vertical; background: var(--paper); color: var(--ink); border: 1px solid var(--hair); padding: 12px 14px; font: 400 16px/1.5 var(--mono); }
-.try .eg { display: flex; flex-wrap: wrap; gap: 8px; }
-.try .eg button { background: transparent; color: var(--ink); border: 1px solid var(--hair); min-height: 36px; padding: 0 12px; font: 500 13px var(--mono); cursor: pointer; }
-.try .eg button:hover, .try .eg button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-.try .out { padding: 26px; background: var(--tint); display: grid; gap: 18px; align-content: start; }
-/* the log line, as the app draws it */
-.logline { font: 400 14px/1.4 Arial, sans-serif; color: #1c2329; background: #fff; border: 1px solid #1c2329; }
-.logline .hd { display: grid; grid-template-columns: 64px 76px 1fr; background: #f6f8fa; border-bottom: 1px solid #1c2329; font-size: 13px; font-weight: 600; }
-.logline .hd span { padding: 8px 10px; }
-.logline .hd small { display: block; font-weight: 400; color: #5d6a75; }
-.logline .row2 { display: grid; grid-template-columns: 64px 76px 1fr; min-height: 150px; }
-.logline .dp { padding: 8px 10px; font-size: 13px; color: #5d6a75; display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid #e8eaec; }
-.logline .sym { border-left: 1px solid #1c2329; border-right: 1px solid #1c2329; }
-.logline .sym svg { width: 100%; height: 100%; display: block; }
-.logline .ds { padding: 8px 12px; }
-.reads { margin: 0; display: grid; grid-template-columns: auto 1fr; font-size: 14.5px; border-top: 1px solid var(--hair); }
-.reads dt, .reads dd { padding: 6px 0; border-bottom: 1px solid var(--hair); }
-.reads dt { color: var(--muted); padding-right: 18px; font: 500 12px/1.9 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
-.reads dd { margin: 0; }
-.reads dd.no { color: var(--muted); }
+.btn[aria-disabled="true"] { background: #8a96a0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-/* download: a title block */
-.get { margin-top: clamp(64px, 9vw, 112px); }
-.tb { display: grid; grid-template-columns: 1fr 1.1fr; }
-.tb .l { padding: 28px; border-right: 1.5px solid var(--rule); display: grid; gap: 16px; align-content: space-between; }
-.tb h2 { font-size: clamp(2rem, 1rem + 3vw, 3.4rem); line-height: 1; }
-.tb .l p { color: var(--muted); max-width: 42ch; }
-.tb .r { display: grid; grid-template-rows: auto 1fr auto; }
-.seg { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1.5px solid var(--rule); }
-.seg button { min-height: 52px; border: 0; background: transparent; color: var(--muted); font: 600 15px var(--sans); cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--hair); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.seg button:hover:not([aria-pressed="true"]) { background: var(--tint); color: var(--ink); }
-.facts { margin: 0; display: grid; grid-template-columns: 120px 1fr; }
-.facts dt, .facts dd { padding: 11px 16px; border-bottom: 1px solid var(--hair); }
-.facts dt { font: 500 12px/1.7 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-right: 1px solid var(--hair); }
+/* header */
+header.top { position: sticky; top: 0; z-index: 10; background: rgba(247,243,234,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--hair); }
+header.top .wrap { display: flex; align-items: center; gap: 24px; height: 62px; }
+.mark { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--ink); text-decoration: none; margin-right: auto; }
+header nav { display: flex; gap: 22px; }
+header nav a { color: var(--ink); text-decoration: none; font-size: 15px; }
+header nav a:hover { color: var(--accent-deep); }
+header .btn { padding: 8px 16px; font-size: 15px; }
+#top-ver { display: none; }
+@media (max-width: 760px) { header nav a:not([href="guide.html"]) { display: none; } }
+.mark, header .btn { white-space: nowrap; }
+@media (max-width: 560px) { header nav { display: none; } header .btn { font-size: 14px; padding: 7px 12px; } .mark { font-size: 15px; } }
+
+/* hero */
+.hero { padding: clamp(48px, 8vw, 96px) 0 clamp(40px, 6vw, 72px); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
+.hero h1 { font-size: clamp(38px, 4.4vw, 56px); font-weight: 800; }
+.hero h1 span { display: block; }
+.hero h1 span + span { color: var(--accent); }
+.hero .sub { font-size: 19px; color: var(--muted); margin: 20px 0 28px; max-width: 34em; }
+.hero .meta { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+.shot { background: var(--card); border: 1px solid var(--hair); border-radius: 12px; padding: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 18px 40px -18px rgba(40,32,20,.28); }
+.shot img { border-radius: 6px; }
+@media (max-width: 860px) { .hero .wrap { grid-template-columns: 1fr; } }
+
+/* features */
+.features { padding: clamp(32px, 5vw, 64px) 0; border-top: 1px solid var(--hair); }
+.feat { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 64px); align-items: center; padding: clamp(28px, 4vw, 48px) 0; }
+.feat:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.feat:nth-child(even) .txt { order: 2; }
+.feat p { color: var(--muted); margin: 14px 0 0; }
+.feat ul { margin: 14px 0 0; padding-left: 20px; color: var(--muted); }
+.feat li { margin: 4px 0; }
+@media (max-width: 860px) { .feat, .feat:nth-child(even) { grid-template-columns: 1fr; } .feat:nth-child(even) .txt { order: 0; } }
+
+/* the three log pages */
+.logs { padding: clamp(48px, 6vw, 80px) 0; background: #ece6d8; }
+.logs .intro { max-width: 640px; margin-bottom: 32px; }
+.logs .intro p { color: var(--muted); margin: 14px 0 0; }
+.pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2vw, 28px); }
+.pages figure { margin: 0; background: #fff; padding: 8px; border-radius: 6px; box-shadow: 0 10px 30px -16px rgba(40,32,20,.4); }
+@media (max-width: 700px) { .pages { grid-template-columns: 1fr; max-width: 420px; } }
+
+/* sections below */
+section.block { padding: clamp(48px, 6vw, 80px) 0; border-top: 1px solid var(--hair); }
+.panel { background: var(--card); border: 1px solid var(--hair); border-radius: 12px; padding: clamp(20px, 3vw, 36px); }
+
+/* try it */
+.try .panel { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 3vw, 40px); }
+@media (max-width: 860px) { .try .panel { grid-template-columns: 1fr; } }
+.try h2 { margin-bottom: 18px; }
+.try label { display: block; font-size: 15px; color: var(--muted); margin-bottom: 8px; }
+.try textarea { width: 100%; min-height: 96px; font: 16px/1.45 ui-monospace, Menlo, monospace; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; color: var(--ink); resize: vertical; }
+.eg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.eg button { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; }
+.eg button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.logline { border: 1.5px solid var(--ink); background: #fff; font-size: 14px; }
+.logline .hd, .logline .row2 { display: grid; grid-template-columns: 70px 76px 1fr; }
+.logline .hd > span { padding: 6px 8px; border-right: 1px solid var(--ink); border-bottom: 1.5px solid var(--ink); font-weight: 600; font-size: 12px; }
+.logline .hd small { display: block; font-weight: 400; color: var(--muted); }
+.logline .hd > span:last-child, .logline .row2 > div:last-child { border-right: 0; }
+.logline .row2 > div { border-right: 1px solid var(--ink); min-height: 140px; }
+.logline .dp { display: flex; flex-direction: column; justify-content: space-between; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+.logline .sym svg { width: 100%; height: 100%; display: block; }
+.logline .ds { padding: 8px 10px; }
+.reads { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 16px 0 0; font-size: 15px; }
+.reads dt { color: var(--muted); }
+.reads dd { margin: 0; }
+.reads dd.no { color: #9a9385; }
+
+/* download */
+.get .panel { display: grid; grid-template-columns: 1fr 1.2fr; gap: clamp(20px, 3vw, 48px); }
+@media (max-width: 860px) { .get .panel { grid-template-columns: 1fr; } }
+.get h2 { font-size: clamp(32px, 4vw, 48px); }
+.get .l p { color: var(--muted); margin: 16px 0 0; }
+.get .r { display: flex; flex-direction: column; gap: 18px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; align-self: flex-start; }
+.seg button { font: inherit; font-size: 15px; padding: 8px 18px; border: 0; background: #fff; color: var(--ink); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; font-size: 15px; }
+.facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
-.facts code { font: 12.5px/1.5 var(--mono); }
-.tb .note { padding: 12px 16px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--hair); }
-.tb details { padding: 12px 16px; border-bottom: 1px solid var(--hair); font-size: 15px; }
-.tb details summary { cursor: pointer; font-weight: 600; }
-.tb details ul { margin: 8px 0 0; padding-left: 20px; }
-.tb details li { margin: 3px 0; }
-.tb .go-row { padding: 16px; display: flex; justify-content: flex-end; }
-.tb .go-row .btn { min-width: 220px; }
+.facts code { font-size: 12.5px; }
+.note { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+details#dl-new { margin-top: 12px; font-size: 15px; }
+details#dl-new summary { cursor: pointer; font-weight: 600; }
 
 /* questions */
-.faq { margin-top: clamp(64px, 9vw, 112px); display: grid; grid-template-columns: 1fr 2fr; gap: 32px; }
-.faq h2 { font-size: clamp(1.7rem, 1rem + 2vw, 2.5rem); position: sticky; top: 90px; align-self: start; }
-.faq .list { border-top: 1.5px solid var(--rule); }
-.faq details { border-bottom: 1px solid var(--hair); }
-.faq summary { list-style: none; cursor: pointer; padding: 18px 44px 18px 0; position: relative; font-weight: 500; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; position: absolute; right: 6px; top: 14px; font: 400 22px var(--mono); color: var(--accent); }
-.faq details[open] summary::after { content: "−"; }
-.faq .ans { padding: 0 0 20px; max-width: 62ch; display: grid; gap: 12px; color: var(--muted); }
-.faq .ans b { color: var(--ink); }
-.faq .ans ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
-.faq pre { margin: 0; padding: 12px 14px; background: var(--sheet); border: 1px solid var(--hair); overflow-x: auto; }
-.faq code { font: 13.5px/1.5 var(--mono); color: var(--ink); }
-/* Windows' own warning, drawn so it is recognised */
-.ss { background: #1f6fbf; color: #fff; padding: 16px 18px; max-width: 420px; font-family: "Segoe UI", system-ui, sans-serif; }
-.ss .t { font-size: 20px; font-weight: 300; margin-bottom: 8px; }
-.ss .m { font-size: 13px; margin-bottom: 10px; }
-.ss .row3 { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-.ss .b { border: 2px solid #fff; padding: 4px 14px; font-size: 13px; }
-.ss .b.run { outline: 3px solid #ffd54a; outline-offset: 2px; }
+.faq h2 { margin-bottom: 16px; }
+.faq details { border-top: 1px solid var(--hair); padding: 14px 0; }
+.faq details:last-child { border-bottom: 1px solid var(--hair); }
+.faq summary { cursor: pointer; font-weight: 600; }
+.faq .ans { color: var(--muted); padding-top: 6px; }
+.faq pre { background: #f0ebe0; padding: 10px 12px; border-radius: 6px; overflow-x: auto; color: var(--ink); }
+.ss { max-width: 460px; background: #1f5fa0; color: #fff; padding: 18px 20px; border-radius: 4px; font-size: 14px; margin: 12px 0; }
+.ss .t { font-size: 20px; margin-bottom: 8px; }
+.ss .m { margin-bottom: 10px; opacity: .9; }
+.ss .row3 { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.ss .b { border: 1px solid #fff; padding: 4px 14px; }
+.ss .b.run { background: #fff; color: #1f5fa0; }
 
-/* the foot: the sheet's title block */
-
-.foot .frame { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; }
-.foot .frame > div { padding: 12px 16px; border-right: 1px solid var(--hair); display: grid; gap: 4px; font-size: 14px; }
-.foot .frame > div:last-child { border-right: 0; }
-.foot a { color: var(--ink); }
-.credit { margin-top: 12px; font-size: 13px; color: var(--muted); }
-
-
-@media (max-width: 760px) {
-  .top nav { display: none; }
-  html.anim #ch-card { justify-content: stretch; align-items: flex-end; padding: 0 var(--m) 16px; }
-  html.anim #ch-card .note-card { max-width: none; width: 100%; padding: 16px 18px; gap: 6px; }
-  .card .typed { font-size: 14px; } .card .lread { font-size: 15px; } .card .lread b { font-size: 17px; } .card .depth b { font-size: 24px; }
-  html.anim #ch-sec, html.anim #ch-3d, html.anim #ch-map, html.anim #ch-out { padding-top: 84px; padding-right: var(--m); }
-  html.anim .lpage { --pw: 58vw; }
-  .note-card ul { display: none; }
-  .cap { grid-template-columns: 1fr; }
-  .cap > * { border-right: 0; border-bottom: 1px solid var(--hair); }
-  .cap > *:last-child { border-bottom: 0; }
-  .try .frame, .tb { grid-template-columns: 1fr; }
-  .try .in, .tb .l { border-right: 0; border-bottom: 1.5px solid var(--rule); }
-  .facts { grid-template-columns: 96px 1fr; }
-  .tb .go-row .btn { width: 100%; }
-  .faq { grid-template-columns: 1fr; gap: 12px; }
-  .faq h2 { position: static; }
-  .foot .frame { grid-template-columns: 1fr 1fr; }
-  .foot .frame > div:nth-child(2n) { border-right: 0; }
-  .foot .frame > div:nth-child(-n+2) { border-bottom: 1px solid var(--hair); }
-}
-
-html.anim #ch-gw { align-items: flex-start; padding-top: 96px; padding-left: max(var(--m), calc((100vw - var(--w)) / 2 + var(--m))); }
-@media (max-width: 760px) { html.anim #ch-gw { padding-top: 84px; padding-right: var(--m); } }
-#cover3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; pointer-events: none; opacity: 0; }
-html:not(.anim) #cover3d { display: none; }
-#world3d { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: 0; background: #9fb6c9; }
-#dim { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 60%, rgba(12,14,28,.35), rgba(12,14,28,.8)); }
-html.anim #ch-out { flex-direction: column; align-items: center; justify-content: center; padding: 76px var(--m) 20px; }
-html.anim #ch-out .note-card { max-width: 640px; text-align: center; padding: 16px 22px; }
-html.anim .lpage.wide { --pw: min(40vw, 70vh, 560px); }
-.lpage.wide { width: min(46vw, 560px); padding: 10px; }
-@media (max-width: 760px) { html.anim .lpage.wide { --pw: 74vw; } }
+/* footer */
+footer.foot { border-top: 1px solid var(--hair); padding: 32px 0 48px; font-size: 14px; color: var(--muted); }
+footer.foot .frame { display: grid; grid-template-columns: repeat(4, auto); gap: 18px 32px; justify-content: start; }
+footer.foot .frame .lbl { font-size: 11px; margin-bottom: 2px; }
+@media (max-width: 760px) { footer.foot .frame { grid-template-columns: 1fr 1fr; } }
+.credit { margin: 24px 0 0; font-size: 13px; }
 </style>
 </head>
 <body>
-<script>document.documentElement.classList.add('js');</script>
-<canvas id="world3d" aria-hidden="true"></canvas>
-<canvas id="cover3d" aria-hidden="true"></canvas>
-<div id="dim" aria-hidden="true"></div>
 <header class="top">
-  <div class="sheet">
+  <div class="wrap">
     <a class="mark" href="#top"><img src="icon.svg" alt="" width="28" height="28">Borehole Field Log</a>
-    <nav aria-label="Sections"><a href="#try">Try it</a><a href="#download">Download</a><a href="#questions">Questions</a><a href="guide.html">User guide</a></nav>
-    <span class="lbl" id="top-ver" hidden>Newest version</span><a class="btn" id="top-dl" href="#download">Download</a>
+    <nav aria-label="Sections"><a href="#features">Features</a><a href="#try">Try it</a><a href="#questions">Questions</a><a href="guide.html">User guide</a></nav>
+    <span id="top-ver" hidden>Newest version</span><a class="btn" id="top-dl" href="#download">Download</a>
   </div>
 </header>
 <main id="top">
-<div id="story">
-  <section class="ch hero" id="ch-hero" aria-labelledby="h1"><div class="sheet">
+<section class="hero" aria-labelledby="h1"><div class="wrap">
+  <div>
     <h1 id="h1"><span>Type the layer.</span> <span>Get the log.</span></h1>
     <p class="sub">Borehole logs, site maps, cross-sections and 3D models for geotechnical and environmental work in Alberta and Saskatchewan. Windows and Mac, and it works offline.</p>
-    <div class="act"><a class="btn" id="hero-dl" href="#download">Download</a><p class="meta" id="hero-meta">Looking up the newest version… <a href="#download">Both installers</a></p></div>
-    <p class="hint" aria-hidden="true">Scroll to drill</p>
-  </div></section>
-  <section class="ch ch-block card" id="ch-card" aria-hidden="true"><div class="note-card">
-    <div class="depth"><b id="d-m">0.00 m</b><span id="d-el">el. 670.80 m</span></div>
-    <p class="k">You type</p><p class="typed" id="d-typed">0-0.3 topsoil, silty, moist, black</p>
-    <p class="k">The log reads</p><p class="lread" id="d-reads"><b>TOPSOIL</b>, silty, moist, black</p><div class="ev" id="d-ev"></div>
-  </div></section>
-  <section class="ch ch-block" id="ch-sec" aria-labelledby="sec-h"><div class="note-card">
-    <h2 id="sec-h">Join the holes into a section.</h2>
-    <p>Soil joined between boreholes in order, pinch-outs from thickness trends, the water table across the section and a 3D plume from every borehole near the line.</p>
-    <img class="static-fig" src="img/app-xsec.jpg" width="1800" height="1125" loading="lazy" alt="The app's cross-section page: wells and boreholes along a line with the soil joined between them, the water table and a benzene plume.">
-  </div></section>
-  <section class="ch ch-block" id="ch-3d" aria-labelledby="t3-h"><div class="note-card">
-    <h2 id="t3-h">See the ground in 3D.</h2>
-    <p>Bring in a drone survey or an elevation model: the trees are found and lifted off the bare ground, and the site becomes a block with contours on top and the soil, wells and plume below.</p>
-    <img class="static-fig" src="img/app-v3d.jpg" width="1800" height="1125" loading="lazy" alt="The app's 3D view: well columns standing in a plume over the elevation model.">
-  </div></section>
-  <section class="ch ch-block" id="ch-gw" aria-labelledby="gw-h"><div class="note-card">
-    <h2 id="gw-h">Map the water.</h2>
-    <p>Water levels from your wells contoured into a water table, with the flow direction and its range, a MODFLOW 6 model run from the project, and catchments and runoff paths traced over the ground to the creek.</p>
-    <ul><li>Monitoring wells with their screens, seals and levels</li><li>Water-table contours and flow paths</li><li>Runoff, catchments and wet ground from the elevation model</li></ul>
-  </div></section>
-  <section class="ch ch-block" id="ch-map" aria-labelledby="map-h"><div class="note-card">
-    <h2 id="map-h">Look straight down: the map.</h2>
-    <p>The same ground from above, with VOC and lab results contoured by whichever method predicts them best, and groundwater flow with its range.</p>
-    <ul><li>Kriging, spline, inverse distance or nearest hole</li><li>Labels never overlap</li><li>North arrow and scale bar your way</li></ul>
-    <img class="static-fig" src="img/results-map.jpg" width="1220" height="884" loading="lazy" alt="A VOC headspace map with classes shaded between boreholes.">
-  </div></section>
-  <section class="ch" id="ch-logs" aria-labelledby="logs-h">
-    <div class="note-card"><h2 id="logs-h">Every hole, logged the way you write.</h2><p>CFEM and Modified USCS descriptions, samples and SPT, water levels and standpipes, on your title block. Checked, issued and revised.</p></div>
-    <div class="pages"><figure class="lpage" style="margin:0"><img src="img/log-bh-ex1.jpg" width="1300" height="1682" loading="lazy" alt="Log of BH-EX1, issued: 9 m, topsoil over lacustrine clay and clay till, standpipe, eight samples."></figure><figure class="lpage" style="margin:0"><img src="img/log-bh-ex3.jpg" width="1300" height="1682" loading="lazy" alt="Log of BH-EX3: topsoil, silt, sand with water at 2.40 m and clay till to 7 m."></figure><figure class="lpage" style="margin:0"><img src="img/log-bh-ex2.jpg" width="1300" height="1682" loading="lazy" alt="Log of BH-EX2: topsoil, fill, high plastic clay and clay till to 7.5 m."></figure></div>
-  </section>
-  <section class="ch" id="ch-app" aria-labelledby="app-h">
-    <div class="note-card"><h2 id="app-h">One app, field to figure.</h2><p>Type the log, watch it draw, join the section, turn it in 3D. On Windows and Mac, offline.</p></div>
-    <div class="laptop"><div class="lid"><div class="screen"><img src="img/app-edit.jpg" width="1800" height="1125" loading="lazy" alt="The log editor: layers typed in a line, read into soil, modifiers and moisture, with the log drawing beside it."><img src="img/app-xsec.jpg" width="1800" height="1125" loading="lazy" alt="The cross-section page with a plume."><img src="img/app-v3d.jpg" width="1800" height="1125" loading="lazy" alt="The 3D view of wells in a plume."></div></div><div class="base"></div></div>
-    <p class="sdots" aria-hidden="true"><i>Log</i><i>Section</i><i>3D</i></p>
-  </section>
-  <section class="ch" id="ch-out" aria-labelledby="out-h">
-    <div class="note-card"><h2 id="out-h">Print it clean.</h2><p>Figures with legends, north arrows and scale bars, saved to a library and exported as vector PDFs. Excel, AGS 4 and GIS files for hand-over.</p></div>
-    <div class="pages figs"><figure class="lpage wide" style="margin:0"><img src="img/results-map.jpg" width="1220" height="884" loading="lazy" alt="A VOC headspace map with classes shaded between boreholes, a 100 ppm outline and the site."></figure><figure class="lpage wide" style="margin:0"><img src="img/section-plume.jpg" width="1400" height="534" loading="lazy" alt="A cross-section through 19 boreholes with the water table and a vapour plume."></figure><figure class="lpage wide" style="margin:0"><img src="img/site-plan.jpg" width="1220" height="824" loading="lazy" alt="A site plan with boreholes, water levels, contoured results and the flow direction."></figure></div>
-  </section>
-</div>
-<div id="after">
-<section class="try sheet" id="try" aria-labelledby="try-h">
-  <div class="frame panel" data-in>
+    <a class="btn" id="hero-dl" href="#download">Download</a>
+    <p class="meta" id="hero-meta">Looking up the newest version… <a href="#download">Both installers</a></p>
+  </div>
+  <div class="shot"><img src="img/app-edit.jpg" width="1800" height="1085" alt="The log editor: layers typed in a line, read into soil, modifiers and moisture, with the log drawing beside it."></div>
+</div></section>
+
+<section class="logs" aria-labelledby="logs-h"><div class="wrap">
+  <div class="intro"><span class="lbl">Logs</span><h2 id="logs-h">Every hole, logged the way you write.</h2><p>CFEM and Modified USCS descriptions, samples and SPT, water levels and standpipes, on your title block. Checked, issued and revised.</p></div>
+  <div class="pages">
+    <figure><img src="img/log-bh-ex1.jpg" width="1004" height="1300" loading="lazy" alt="Log of BH-EX1, issued: 9 m, topsoil over lacustrine clay and clay till, standpipe, eight samples."></figure>
+    <figure><img src="img/log-bh-ex3.jpg" width="1004" height="1300" loading="lazy" alt="Log of BH-EX3: topsoil, silt, sand with water at 2.40 m and clay till to 7 m."></figure>
+    <figure><img src="img/log-bh-ex2.jpg" width="1004" height="1300" loading="lazy" alt="Log of BH-EX2: topsoil, fill, high plastic clay and clay till to 7.5 m."></figure>
+  </div>
+</div></section>
+
+<section class="features" id="features" aria-label="What it does"><div class="wrap">
+  <div class="feat">
+    <div class="txt"><span class="lbl">Cross-sections</span><h2>Join the holes into a section.</h2><p>Soil joined between boreholes in order, pinch-outs from thickness trends, the water table across the section and a plume from every borehole near the line.</p></div>
+    <div class="shot"><img src="img/app-xsec.jpg" width="1800" height="1085" loading="lazy" alt="The app's cross-section page: wells and boreholes along a line with the soil joined between them, the water table and a benzene plume."></div>
+  </div>
+  <div class="feat">
+    <div class="txt"><span class="lbl">3D</span><h2>See the ground in 3D.</h2><p>Bring in a drone survey or an elevation model: the trees are found and lifted off the bare ground, and the site becomes a block with contours on top and the soil, wells and plume below.</p></div>
+    <div class="shot"><img src="img/app-v3d.jpg" width="1800" height="1085" loading="lazy" alt="The app's 3D view: well columns standing in a plume over the elevation model."></div>
+  </div>
+  <div class="feat">
+    <div class="txt"><span class="lbl">Maps</span><h2>Map the results and the water.</h2><p>VOC and lab results contoured by whichever method predicts them best, and water levels from your wells contoured into a water table with the flow direction.</p>
+      <ul><li>Kriging, spline, inverse distance or nearest hole</li><li>Water-table contours, flow paths and a MODFLOW 6 model</li><li>Catchments and runoff paths from the elevation model</li></ul></div>
+    <div class="shot"><img src="img/site-plan.jpg" width="1220" height="824" loading="lazy" alt="A site plan with boreholes, water levels, contoured results and the flow direction."></div>
+  </div>
+  <div class="feat">
+    <div class="txt"><span class="lbl">Outputs</span><h2>Print it clean.</h2><p>Figures with legends, north arrows and scale bars, saved to a library and exported as vector PDFs. Excel, AGS 4 and GIS files for hand-over.</p></div>
+    <div class="shot"><img src="img/results-map.jpg" width="1220" height="884" loading="lazy" alt="A VOC headspace map with classes shaded between boreholes, a 100 ppm outline and the site."></div>
+  </div>
+</div></section>
+
+<section class="block try" id="try" aria-labelledby="try-h"><div class="wrap">
+  <div class="panel">
     <div class="in">
       <span class="lbl">Try it</span>
       <h2 id="try-h">Type a layer, read the log</h2>
@@ -294,13 +206,13 @@ html.anim .lpage.wide { --pw: min(40vw, 70vh, 560px); }
       <dl class="reads" id="ll-reads"></dl>
     </div>
   </div>
-</section>
+</div></section>
 
-<section class="get sheet" id="download" aria-labelledby="get-h">
-  <div class="tb frame panel" data-in>
+<section class="block get" id="download" aria-labelledby="get-h"><div class="wrap">
+  <div class="panel">
     <div class="l">
       <span class="lbl">Download</span>
-      <h2 id="get-h"><span id="get-a">Get the</span><br><span id="get-b">newest version</span></h2>
+      <h2 id="get-h"><span id="get-a">Get the</span> <span id="get-b">newest version</span></h2>
       <p>Pick your computer and download the installer. Your boreholes and settings stay on your computer, and earlier versions update in place.</p>
     </div>
     <div class="r" role="group" aria-labelledby="get-h">
@@ -310,12 +222,12 @@ html.anim .lpage.wide { --pw: min(40vw, 70vh, 560px); }
         <p class="note"><span id="dl-note">Not code-signed yet, so Windows asks you to confirm it.</span> <a href="#q-win" id="dl-win-help">How to install on Windows</a></p>
         <details id="dl-new"><summary>What’s new</summary><div id="dl-notes"><p>Loading…</p></div></details>
       </div>
-      <div class="go-row"><a class="btn" id="dl-go" href="https://github.com/kschreiner03/borehole-field-log/releases" aria-disabled="true">Download</a></div>
+      <div><a class="btn" id="dl-go" href="https://github.com/kschreiner03/borehole-field-log/releases" aria-disabled="true">Download</a></div>
     </div>
   </div>
-</section>
+</div></section>
 
-<section class="sheet" id="questions" aria-labelledby="faq-h"><div class="panel faq" style="padding:clamp(20px,3vw,36px)">
+<section class="block" id="questions" aria-labelledby="faq-h"><div class="wrap"><div class="faq">
   <h2 id="faq-h">Questions</h2>
   <div class="list">
     <details name="faq" id="q-win"><summary>Windows says it protected my PC. Is that right?</summary><div class="ans">
@@ -331,580 +243,17 @@ html.anim .lpage.wide { --pw: min(40vw, 70vh, 560px); }
     <details name="faq"><summary>Where does my data go?</summary><div class="ans"><p>Nowhere: there is no account, no tracking and no analytics, and your boreholes stay on your computer and in the files you save. Map requests carry only the area in view. <a href="https://github.com/kschreiner03/borehole-field-log/blob/main/build/privacy-policy.txt">Read the privacy policy and terms of use</a>.</p></div></details>
     <details name="faq"><summary>Which computers does it run on?</summary><div class="ans"><p>Windows 10 or 11, 64-bit, and Macs with Apple silicon (M1 or newer).</p></div></details>
   </div>
-</div></section>
-<footer class="foot sheet">
-  <div class="frame">
-    <div><span class="lbl">Title</span><span>Borehole Field Log · logging for Alberta and Saskatchewan</span></div>
-    <div><span class="lbl">Version</span><span id="foot-ver">—</span></div>
-    <div><span class="lbl">Links</span><span><a href="https://github.com/kschreiner03/borehole-field-log/releases">All versions</a> · <a href="https://github.com/kschreiner03/borehole-field-log">Source</a></span></div>
-    <div><span class="lbl">Notes</span><span>© 2026 · <a href="https://github.com/kschreiner03/borehole-field-log/blob/main/build/privacy-policy.txt">Privacy</a> · figures show fictional data</span></div>
-  </div>
-  <p class="credit">3D models: <a href="https://sketchfab.com/3d-models/xyz-hm-41-a-5b1aa5d30f9645f382ce5c77669c3f01">“XYZ HM 4.1 (a)”</a> by Azrael and <a href="https://sketchfab.com/3d-models/2015-ford-f150-king-ranch-edition-79ebd5caaf414ab08debc36157dbc878">“2015 Ford F150 King Ranch Edition”</a> by David_Holiday, and the site’s ground from <a href="https://sketchfab.com/3d-models/photogrammetry-3d-scan-nature-landscape-7b0eee8cae194d5c9aeea8b9f962bfe3">“Photogrammetry | 3D Scan Nature landscape”</a> by Laslo.S (baked to a photo and heights), all <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, via Sketchfab, compressed for the web. Skies, ground textures and grass: <a href="https://polyhaven.com">Poly Haven</a>, CC0. The logs, figures and app screens are fictional examples made in the app.</p>
-</footer>
-
-</div>
+</div></div></section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/", "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/", "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js", "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js" } }</script>
-<script type="module">
-/* ---------- the story in 3D: three.js draws the site, GSAP turns the scroll into one state object (S), render() draws S ---------- */
-import * as THREE from 'three';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-
-const html = document.documentElement, q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
-const canvas = q('#world3d');
-let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { canvas.remove(); throw e; }
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = Math.min(innerWidth, innerHeight) < 700;
-renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 1.75));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.setClearColor(0xbac8d3, 1);   /* a pale sky until the photographed one arrives, and if it never does */
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, .05, 4000);
-
-/* ---------------- the ground: h(x, z) in metres; the site block is x -70..70, z -60..0, its front face is the section through BH-EX3 at x 0 ---------------- */
-const BX0 = -70, BX1 = 70, BZ0 = -60, BZ1 = 0, DEEP = 12;
-const sstep = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-/* the site is a real drone scan (“Photogrammetry | 3D Scan Nature landscape” by Laslo.S, CC BY 4.0): bare-ground heights and tree heights on a 0.5 m grid */
-const SITE = await fetch('img/site/site.json').then(r => r.ok ? r.json() : null).catch(() => null);
-const gridAt = (arr, x, z) => { const fx = (x - SITE.x0) / SITE.step, fz = (z - SITE.z0) / SITE.step, i = Math.max(0, Math.min(SITE.nx - 2, Math.floor(fx))), j = Math.max(0, Math.min(SITE.nz - 2, Math.floor(fz))), u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)), n = SITE.nx;
-  return ((arr[j * n + i] * (1 - u) + arr[j * n + i + 1] * u) * (1 - v) + (arr[(j + 1) * n + i] * (1 - u) + arr[(j + 1) * n + i + 1] * u) * v) / 100; };
-const hTree = (x, z) => SITE ? gridAt(SITE.rel, x, z) : 0;
-function hSite(x, z) {
-  if (SITE) return gridAt(SITE.ground, x, z);
-  const back = sstep(0, 14, -z);
-  const v = 2.2 * Math.sin(x / 28 + .6) * Math.cos(z / 22 - .3) + 1.3 * Math.sin(x / 11 + z / 13) + 6.5 * Math.exp(-((x - 45) ** 2 / 700 + (z + 42) ** 2 / 320))
-    + 3.8 * Math.exp(-((x + 42) ** 2 / 500 + (z + 46) ** 2 / 260)) - 1.1 * Math.exp(-((x - 12 + z * .55) ** 2) / 90) + 1.2;
-  return (v - 1.2 * (1 - back)) * back;
-}
-function hOuter(x, z) {
-  const r = Math.hypot(x, z + 30);
-  const edge = hSite(Math.max(BX0, Math.min(BX1, x)), Math.max(BZ0, Math.min(0, z)));
-  const near = z > 0 ? edge * (1 - sstep(0, 30, z)) + .25 * Math.sin(x / 9) * Math.sin(z / 7) * sstep(0, 12, z) : edge;
-  return near * (1 - sstep(90, 160, r)) + (5 * Math.sin(x / 90) * Math.sin(z / 70) + 2.5 * Math.sin(x / 37 + z / 41)) * sstep(70, 200, r) + 2 * sstep(380, 900, r) * Math.sin(x / 160 + 1.3) * Math.cos(z / 130);
-}
-/* the layer contacts, depth below ground (m); at the hole they match BH-EX3: 0.30, 2.20, 4.80 m; water at 2.40 m */
-const C1 = (x, z) => .3 + .05 * Math.sin(x / 9 + .9) + .04 * Math.sin(z / 7) - .05 * Math.sin(.9);
-const C2 = (x, z) => 2.2 + .45 * Math.sin(x / 15 + 2.1) + .25 * Math.sin(x / 6 + .7) + .3 * Math.sin(z / 11) - .45 * Math.sin(2.1) - .25 * Math.sin(.7);
-const C3 = (x, z) => 4.8 + .7 * Math.sin(x / 18 + .5) + .3 * Math.sin(x / 7 + 2.6) + .5 * Math.sin(z / 14 + 1) - .7 * Math.sin(.5) - .3 * Math.sin(2.6) - .5 * Math.sin(1);
-const WT = (x, z) => 2.4 + .12 * Math.sin(x / 40 + 1.1) - .12 * Math.sin(1.1) + .002 * x;
-
-/* ---------------- textures (Poly Haven, CC0) ---------------- */
-const loader = new THREE.TextureLoader();
-const tex = (f, rep = 1, color = true) => { const t = loader.load('img/tex/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(rep, rep); return t; };
-const T = { grass: tex('withered_grass-diff.jpg'), grassN: tex('withered_grass-nor.jpg', 1, false), top: tex('farm_soil-diff.jpg'), silt: tex('brown_mud_dry-diff.jpg'), sand: tex('dense_sand-diff.jpg'), till: tex('ground_grey-diff.jpg'), gravel: tex('gravel_road-diff.jpg') };
-
-/* ---------------- sky, sun, light ---------------- */
-/* skies: photographed (Poly Haven, CC0). The HDR lights the scene; the JPEG is the background; the sun is found in the HDR so the
-   sunlight and shadows come from where the sun is in the photograph. Each sky is turned so its sun sits where the story wants it. */
-const SKIES = { dawn: { id: 'bloem_field_sunrise', az: -.62, sun: 2.4, fog: 0xd3c8b9, env: 1 }, day: { id: 'harvest', az: .95, sun: 3.0, fog: 0xc9d2d8, env: 1 },
-  dusk: { id: 'belfast_sunset', az: -1.25, sun: 1.8, fog: 0xa99486, env: 1 } };
-const pmrem = new THREE.PMREMGenerator(renderer), rgbe = new RGBELoader().setDataType(THREE.FloatType);
-function loadSky(k) {
-  const sk = SKIES[k]; if (sk.p) return sk.p;
-  return sk.p = Promise.all([new Promise((res, rej) => rgbe.load(`img/sky/${sk.id}-1k.hdr`, res, undefined, rej)), new Promise((res, rej) => loader.load(`img/sky/${sk.id}.jpg`, res, undefined, rej))]).then(([hdr, jpg]) => {
-    const { width: w, height: h, data } = hdr.image; let best = -1, bi = 0;
-    for (let i = 0; i < w * h; i++) { const l = data[i * 4] * .2126 + data[i * 4 + 1] * .7152 + data[i * 4 + 2] * .0722; if (l > best) { best = l; bi = i; } }
-    const u = (bi % w + .5) / w, v = 1 - (Math.floor(bi / w) + .5) / h, el = (v - .5) * Math.PI, az = (u - .5) * Math.PI * 2;
-    sk.rot = az - sk.az; sk.el = el;
-    sk.env = pmrem.fromEquirectangular(hdr).texture; hdr.dispose();
-    jpg.mapping = THREE.EquirectangularReflectionMapping; jpg.colorSpace = THREE.SRGBColorSpace; sk.bg = jpg; return sk; });
-}
-let skyNow = null;
-function useSky(k) { const sk = SKIES[k]; if (!sk.bg || skyNow === k) return; skyNow = k;
-  scene.background = sk.bg; scene.environment = sk.env; scene.backgroundRotation.set(0, sk.rot, 0); scene.environmentRotation.set(0, sk.rot, 0); }
-loadSky('dawn').then(() => { useSky('dawn'); loadSky('day'); loadSky('dusk'); });
-scene.backgroundBlurriness = 0;
-/* a soft studio backdrop for the block and the map, faded in over the photographed sky */
-const studio = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#7fa7c9'); gr.addColorStop(.5, '#d9e2e6'); gr.addColorStop(1, '#e9e4d9'); g.fillStyle = gr; g.fillRect(0, 0, 8, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, opacity: 0, fog: false, depthWrite: false }));
-  m.renderOrder = -1; scene.add(m); return m; })();
-const sunDir = new THREE.Vector3();
-const sun = new THREE.DirectionalLight(0xfff1dd, 3); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 400 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .04;
-scene.add(sun, sun.target);
-const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x6b5a3c, .25); scene.add(hemi);
-scene.fog = new THREE.FogExp2(0xd3c8b9, .0009);
-const starGeo = new THREE.BufferGeometry(), starPts = [];
-for (let i = 0; i < 1400; i++) { const a = Math.random() * Math.PI * 2, e = Math.asin(Math.random() * .95 + .04); starPts.push(Math.cos(a) * Math.cos(e) * 2000, Math.sin(e) * 2000, Math.sin(a) * Math.cos(e) * 2000); }
-starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPts, 3));
-const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(stars);
-
-/* ---------------- the land around the site ---------------- */
-function gridGeo(x0, x1, z0, z1, nx, nz, hf) {
-  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  const p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, hf(x, z)); uv.setXY(i, x / 7, z / 7); }
-  g.computeVertexNormals(); return g;
-}
-const groundMat = new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grassN, normalScale: new THREE.Vector2(.9, .9), roughness: 1, color: 0xd9c9a0, transparent: true });
-const inBlock = (x, z) => x > BX0 + .01 && x < BX1 - .01 && z > BZ0 + .01 && z < BZ1 - .01;
-const outer = new THREE.Mesh(gridGeo(-150, 150, -210, 90, 300, 300, (x, z) => inBlock(x, z) ? -DEEP + .2 : hOuter(x, z) - .04), groundMat);
-outer.receiveShadow = true; scene.add(outer);
-const far = new THREE.Mesh(gridGeo(-2600, 2600, -2600, 2000, 120, 120, (x, z) => Math.abs(x) < 146 && z > -206 && z < 86 ? -60 : hOuter(x, z)),
-  new THREE.MeshStandardMaterial({ map: T.grass, roughness: 1, color: 0xc9bb92, transparent: true })); far.receiveShadow = false; scene.add(far);
-/* shelterbelts and grain bins, the prairie's own landmarks */
-const props = new THREE.Group(); scene.add(props);
-{ const leaf = new THREE.MeshStandardMaterial({ color: 0x3f5233, roughness: .95 }), trunk = new THREE.MeshStandardMaterial({ color: 0x4a3d2c });
-  const crown = new THREE.IcosahedronGeometry(1, 1), tg = new THREE.CylinderGeometry(.18, .25, 1, 6);
-  const belts = [[-260, -230, 300, -230], [-300, -120, -300, 120], [200, -380, 420, -380], [140, 150, 360, 150]];
-  const pts = []; belts.forEach(([x0, z0, x1, z1]) => { for (let k = 0; k <= 60; k++) { const f = k / 60; pts.push([x0 + (x1 - x0) * f + Math.sin(k * 7.3) * 2, z0 + (z1 - z0) * f + Math.cos(k * 5.1) * 2, 7 + 4 * Math.abs(Math.sin(k * 3.7))]); } });
-  const cm = new THREE.InstancedMesh(crown, leaf, pts.length), tm = new THREE.InstancedMesh(tg, trunk, pts.length), m = new THREE.Matrix4();
-  pts.forEach(([x, z, hh], i) => { const y = hOuter(x, z); m.compose(new THREE.Vector3(x, y + hh * .62, z), new THREE.Quaternion(), new THREE.Vector3(hh * .28, hh * .5, hh * .28)); cm.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(x, y + hh * .2, z), new THREE.Quaternion(), new THREE.Vector3(1, hh * .4, 1)); tm.setMatrixAt(i, m); });
-  cm.castShadow = true; props.add(cm, tm);
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc9cfd4, metalness: .85, roughness: .38 });
-  [[-150, -170], [-138, -176], [-162, -160]].forEach(([x, z], i) => { const y = hOuter(x, z), r = 4 + i * .6, b = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 7, 32, 1, true), steel), roof = new THREE.Mesh(new THREE.ConeGeometry(r * 1.04, 3, 32), steel);
-    body.position.y = 3.5; roof.position.y = 8.5; b.add(body, roof); b.position.set(x, y, z); b.traverse(o => { o.castShadow = true; }); props.add(b); }); }
-
-/* ---------------- the site block: the top with contours and results, the soil on its faces ---------------- */
-const block = new THREE.Group(); scene.add(block);
-const orthoTex = SITE ? loader.load('img/site/ortho.jpg') : null; if (orthoTex) { orthoTex.colorSpace = THREE.SRGBColorSpace; orthoTex.anisotropy = 8; }
-const topU = { uContour: { value: 0 }, uVoc: { value: 0 }, uFade: { value: 0 }, uOrtho: { value: 0 }, uRelief: { value: 0 }, tOrtho: { value: orthoTex } };
-const topMat = new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grassN, normalScale: new THREE.Vector2(.9, .9), roughness: 1, color: 0xd9c9a0 });
-topMat.onBeforeCompile = sh => {
-  Object.assign(sh.uniforms, topU);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying float vG; attribute float rel; uniform float uRelief;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = transformed.y; transformed.y += rel * uRelief;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying float vG; uniform float uContour, uVoc, uFade, uOrtho; uniform sampler2D tOrtho;')
-    .replace('#include <map_fragment>', `#include <map_fragment>
-      { if (uOrtho > 0.001) { vec3 o = texture2D(tOrtho, vec2((vW.x + 70.0) / 140.0, -vW.z / 60.0)).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, o * 1.05, uOrtho); }
-        float hh = vG / 0.5; float w = fwidth(hh); float l = 1.0 - smoothstep(0.0, 1.5 * w, abs(fract(hh - 0.5) - 0.5));
-        float H = vG / 2.5; float W = fwidth(H); float L = 1.0 - smoothstep(0.0, 2.4 * W, abs(fract(H - 0.5) - 0.5));
-        vec3 hyp = mix(vec3(.47,.58,.38), vec3(.86,.78,.55), smoothstep(-1.0, 4.0, vG));
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, hyp, .7 * (1.0 - uOrtho * .8)), uContour);
-        float e = exp(-(pow((vW.x - 22.0 + .25 * (vW.z + 16.0)) / 26.0, 2.0) + pow((vW.z + 16.0) / 12.0, 2.0)));
-        vec3 vc = e > .78 ? vec3(.66,.16,.11) : e > .52 ? vec3(.82,.33,.21) : e > .3 ? vec3(.9,.53,.33) : vec3(.95,.74,.53);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vc, uVoc * smoothstep(.12, .16, e) * .95);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.13,.08), uContour * max(l * .6, L)); }`);
-};
-const topGeo = gridGeo(BX0, BX1, BZ0, BZ1, 280, 120, hSite); { const p = topGeo.attributes.position, r = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const t = hTree(p.getX(i), p.getZ(i)); r[i] = t > 1.2 ? t : 0; } topGeo.setAttribute('rel', new THREE.BufferAttribute(r, 1)); }
-const topMesh = new THREE.Mesh(topGeo, topMat); topMesh.receiveShadow = true; block.add(topMesh);
-/* a face strip along a path in plan, between two depth functions; uv in metres so the photo textures keep their scale */
-function band(path, topY, botY, mat, off = 0) {
-  const pos = [], uv = [], idx = []; let s = 0;
-  path.forEach(([x, z, nx, nz], i) => { if (i) s += Math.hypot(x - path[i - 1][0], z - path[i - 1][1]);
-    const yt = topY(x, z), yb = botY(x, z); pos.push(x + nx * off, yt, z + nz * off, x + nx * off, yb, z + nz * off); uv.push(s / 3, yt / 3, s / 3, yb / 3);
-    if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  return new THREE.Mesh(g, mat);
-}
-const faces = [];
-for (let x = BX0; x <= BX1 + .01; x += .5) faces.push([x, 0, 0, 1]);
-const sideR = [], sideL = [];
-for (let z = 0; z >= BZ0 - .01; z -= .5) { sideR.push([BX1, z, 1, 0]); sideL.unshift([BX0, z, -1, 0]); }
-const sMat = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: .97, side: THREE.DoubleSide });
-const soil = [[(x, z) => hSite(x, z), (x, z) => hSite(x, z) - C1(x, z), sMat(T.top, 0x5a4636)], [(x, z) => hSite(x, z) - C1(x, z), (x, z) => hSite(x, z) - C2(x, z), sMat(T.silt, 0xc6a982)],
-  [(x, z) => hSite(x, z) - C2(x, z), (x, z) => hSite(x, z) - C3(x, z), sMat(T.sand, 0xe2bf7c)], [(x, z) => hSite(x, z) - C3(x, z), () => -DEEP, sMat(T.till, 0x96a093)]];
-const faceGroup = new THREE.Group(); block.add(faceGroup);
-for (const p of [faces, sideR, sideL]) for (const [a, b, m] of soil) faceGroup.add(band(p, a, b, m));
-/* below the block, the till carries on while we are underground */
-const deep = band(faces.map(([x, z, a, b]) => [x * 3, z, a, b]), () => -DEEP, () => -320, soil[3][2]); faceGroup.add(deep);
-/* the saturated zone, the water table and the contacts, drawn on the front face */
-const wet = band(faces, (x, z) => -WT(x, z), (x, z) => hSite(x, z) - C3(x, z), new THREE.MeshBasicMaterial({ color: 0x2f7fc1, transparent: true, opacity: .16, depthWrite: false }), .01); faceGroup.add(wet);
-const lineMat = new THREE.MeshBasicMaterial({ color: 0x1f5f96 }), contactMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0, transparent: true, opacity: 0 });
-faceGroup.add(band(faces, (x, z) => -WT(x, z) + .025, (x, z) => -WT(x, z) - .025, lineMat, .02));
-const contacts = [C1, C2, C3].map(c => band(faces, (x, z) => -c(x, z) + .04, (x, z) => -c(x, z) - .04, contactMat, .03)); contacts.forEach(m => faceGroup.add(m));
-/* the plume, on the section */
-const plumeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = g.createRadialGradient(128, 128, 4, 128, 128, 128);
-  r.addColorStop(0, 'rgba(178,44,30,.95)'); r.addColorStop(.35, 'rgba(214,92,60,.7)'); r.addColorStop(.7, 'rgba(240,160,110,.35)'); r.addColorStop(1, 'rgba(240,176,126,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const plume = new THREE.Mesh(new THREE.PlaneGeometry(56, 6.5), new THREE.MeshBasicMaterial({ map: plumeTex, transparent: true, opacity: 0, depthWrite: false })); plume.position.set(24, -3.4, .05); faceGroup.add(plume);
-
-/* labels: text drawn to a canvas, standing in the scene */
-function label(text, { size = 1, bg = 'rgba(255,250,240,.94)', fg = '#1d1b17', w } = {}) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), fs = 64; g.font = `800 ${fs}px Archivo, Arial, sans-serif`;
-  const tw = g.measureText(text).width; c.width = (w || tw) + 48; c.height = fs + 40; g.font = `800 ${fs}px Archivo, Arial, sans-serif`;
-  g.fillStyle = bg; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 18); g.fill(); g.fillStyle = fg; g.textBaseline = 'middle'; g.fillText(text, 24, c.height / 2 + 3);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); sp.scale.set(size * c.width / c.height, size, 1); sp.renderOrder = 10; return sp;
-}
-/* the boreholes along the section and the wells behind it */
-const HOLES = [[-50, 'BH-EX5', 8.2], [-25, 'BH-EX4', 7.6], [0, 'BH-EX3', 7.0], [25, 'BH-EX2', 7.5], [50, 'BH-EX1', 9.0]];
-const secGroup = new THREE.Group(); faceGroup.add(secGroup);
-const colMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0, transparent: true, opacity: 0 });
-HOLES.forEach(([x, n, d]) => { if (x === 0) return;
-  const frame = new THREE.Group(); for (const dx of [-.35, .35]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(.12, d), colMat); r.position.set(x + dx, -d / 2, .06); frame.add(r); }
-  const bot = new THREE.Mesh(new THREE.PlaneGeometry(.82, .12), colMat); bot.position.set(x, -d, .06); frame.add(bot); secGroup.add(frame);
-  const l = label(n, { size: 1.3 }); l.position.set(x, 1.6, 0); l.userData.sec = true; secGroup.add(l); });
-const wellMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ea, roughness: .5 }), capMat = new THREE.MeshStandardMaterial({ color: 0x2f6fa3, roughness: .4 });
-const WELLS = [[-50, -.6], [-25, -.6], [25, -.6], [50, -.6], [-48, -40, 'MW-6'], [-8, -46, 'MW-7'], [34, -36, 'BH-EX6'], [58, -22, 'MW-8'], [-30, -18, 'MW-9']];
-const wellGroup = new THREE.Group(); block.add(wellGroup);
-const casingM = new THREE.MeshStandardMaterial({ color: 0x2f4a33, metalness: .6, roughness: .45 }), padM = new THREE.MeshStandardMaterial({ color: 0xa7a59e, roughness: .95 }),
-  pvcM = new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: .5, transparent: true }), sandM = new THREE.MeshStandardMaterial({ color: 0xe0c58c, roughness: 1, transparent: true, opacity: .55 }),
-  bentM = new THREE.MeshStandardMaterial({ color: 0x6b6a66, roughness: 1, transparent: true, opacity: .7 }), lvlM = new THREE.MeshBasicMaterial({ color: 0x2f9be0 });
-const screenM = new THREE.MeshStandardMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#eceae3'; g.fillRect(0, 0, 16, 64); g.fillStyle = '#3a4a58'; for (let y = 2; y < 64; y += 6) g.fillRect(0, y, 16, 2);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 12); t.colorSpace = THREE.SRGBColorSpace; return t; })(), roughness: .5, transparent: true });
-const below = [];   /* the parts of each well under the ground: seen when the ground goes see-through */
-const cyl = (r, h, m, x, y, z, seg = 16) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); o.castShadow = true; return o; };
-WELLS.forEach(([x, z, n]) => { const y = hSite(x, z), lvlY = y - WT(x, z), S0 = 2.5, S1 = 5.5;
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(.9, .12, .9), padM); pad.position.set(x, y + .04, z); pad.receiveShadow = pad.castShadow = true;
-  const casing = cyl(.1, 1.0, casingM, x, y + .55, z), lid = cyl(.115, .06, casingM, x, y + 1.07, z), lock = new THREE.Mesh(new THREE.BoxGeometry(.05, .08, .03), padM); lock.position.set(x + .1, y + .98, z);
-  wellGroup.add(pad, casing, lid, lock);
-  const riser = cyl(.03, S0, pvcM, x, y - S0 / 2, z, 10), scr = cyl(.034, S1 - S0, screenM, x, y - (S0 + S1) / 2, z, 10), sand = cyl(.11, S1 - S0 + .5, sandM, x, y - (S0 + S1) / 2 - .1, z, 14),
-    seal = cyl(.11, .7, bentM, x, y - S0 + .35 - .05, z, 14), lvl = cyl(.05, .03, lvlM, x, lvlY, z, 12);
-  [riser, scr, sand, seal, lvl].forEach(o => { o.castShadow = false; below.push(o); wellGroup.add(o); }); if (n) { const l = label(n, { size: 2.2 }); l.position.set(x, y + 3.4, z); l.userData.map = true; wellGroup.add(l); } });
-const mapLabels = HOLES.map(([x, n]) => { const l = label(n, { size: 2.2 }); l.position.set(x, hSite(x, -.6) + 3.4, -.6); l.userData.map = true; wellGroup.add(l); return l; });
-/* groundwater flow, drawn on the ground for the map */
-const flow = (() => { const pts = []; for (let k = 0; k <= 30; k++) { const x = -40 + 62 * k / 30, z = -48 + 32 * k / 30; pts.push(new THREE.Vector3(x, hSite(x, z) + .5, z)); }
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x1f5f96, transparent: true, opacity: 0 });
-  g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, .45, 8), m));
-  const head = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.2, 16), m), end = pts.at(-1), dir = end.clone().sub(pts.at(-3)).normalize();
-  head.position.copy(end.clone().add(dir.clone().multiplyScalar(1.4))); head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); g.add(head); g.userData.m = m; return g; })();
-block.add(flow);
-
-/* ---------------- the water: the water table under the site, its flow, the wells and the runoff over the ground ---------------- */
-const gwHead = (x, z) => hSite(x, z) - WT(x, z);
-const gwU = { uGw: { value: 0 }, uT: { value: 0 } };
-const wtMat = new THREE.MeshStandardMaterial({ color: 0x2c86cf, roughness: .25, metalness: .1, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-wtMat.onBeforeCompile = sh => { Object.assign(sh.uniforms, gwU);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvY = transformed.y;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vY; uniform float uGw;').replace('#include <map_fragment>', `#include <map_fragment>
-    { float hh = vY / 0.1; float w = fwidth(hh); float l = 1.0 - smoothstep(0.0, 1.4 * w, abs(fract(hh - 0.5) - 0.5));
-      float H = vY / 0.5; float W = fwidth(H); float L = 1.0 - smoothstep(0.0, 2.0 * W, abs(fract(H - 0.5) - 0.5));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86,.95,1.), max(l * .35, L * .9)); }`); };
-const wt = new THREE.Mesh(gridGeo(BX0 + .3, BX1 - .3, BZ0 + .3, BZ1 - .3, 140, 60, gwHead), wtMat); wt.renderOrder = 2; block.add(wt);
-/* arrows that drift down the hydraulic gradient */
-const NA = 220, arrowGeo = new THREE.ConeGeometry(.45, 1.6, 8); arrowGeo.rotateX(Math.PI / 2);
-const arrows = new THREE.InstancedMesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false }), NA); arrows.renderOrder = 3; block.add(arrows);
-const AP = Array.from({ length: NA }, () => ({ x: BX0 + Math.random() * (BX1 - BX0), z: BZ0 + Math.random() * (BZ1 - BZ0), a: Math.random() }));
-const grad = (f, x, z, e = .8) => [(f(x + e, z) - f(x - e, z)) / (2 * e), (f(x, z + e) - f(x, z - e)) / (2 * e)];
-const am = new THREE.Matrix4(), aq = new THREE.Quaternion(), av = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
-function stepArrows(dt) {
-  AP.forEach((p, i) => { const [gx, gz] = grad(gwHead, p.x, p.z), m = Math.hypot(gx, gz) || 1e-6, sp = Math.min(6, 2 + 60 * m);
-    p.x -= gx / m * sp * dt; p.z -= gz / m * sp * dt; p.a += dt * .35;
-    if (p.a > 1 || p.x < BX0 + .5 || p.x > BX1 - .5 || p.z < BZ0 + .5 || p.z > BZ1 - .5 || m < 1e-4) { p.x = BX0 + 1 + Math.random() * (BX1 - BX0 - 2); p.z = BZ0 + 1 + Math.random() * (BZ1 - BZ0 - 2); p.a = 0; }
-    av.set(-gx / m, 0, -gz / m); aq.setFromUnitVectors(up, av); const sc = Math.sin(Math.PI * Math.min(1, p.a)) * .9 + .05;
-    am.compose(new THREE.Vector3(p.x, gwHead(p.x, p.z) + .15, p.z), aq, new THREE.Vector3(sc, sc, sc)); arrows.setMatrixAt(i, am); });
-  arrows.instanceMatrix.needsUpdate = true;
-}
-/* runoff paths: from scattered starts, down the slope of the bare ground until they pond or leave the site */
-const runoff = (() => { const pos = [], dist = [];
-  for (let k = 0; k < 90; k++) { let x = BX0 + 2 + Math.random() * (BX1 - BX0 - 4), z = BZ0 + 2 + Math.random() * (BZ1 - BZ0 - 4), d = 0;
-    for (let i = 0; i < 160; i++) { const [gx, gz] = grad(hSite, x, z, .6), m = Math.hypot(gx, gz); if (m < .002) break;
-      const nx = x - gx / m * .6, nz = z - gz / m * .6; if (nx < BX0 || nx > BX1 || nz < BZ0 || nz > BZ1) break;
-      pos.push(x, hSite(x, z) + .12, z, nx, hSite(nx, nz) + .12, nz); dist.push(d, d + .6); d += .6; x = nx; z = nz; } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('d', new THREE.Float32BufferAttribute(dist, 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: gwU,
-    vertexShader: 'attribute float d; varying float vd; void main(){ vd = d; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying float vd; uniform float uGw, uT; void main(){ float f = fract(vd / 3.0 - uT * .6); gl_FragColor = vec4(.55, .85, 1., uGw * (.25 + .75 * smoothstep(.55, .95, f))); }' });
-  const l = new THREE.LineSegments(g, m); l.renderOrder = 4; block.add(l); return l; })();
-
-
-/* ---------------- the hole, the spoil and the auger ---------------- */
-const holeMat = new THREE.MeshStandardMaterial({ color: 0x1b140e, roughness: 1 });
-const hole = new THREE.Mesh(new THREE.PlaneGeometry(.17, 1), holeMat); hole.position.set(0, 0, .04); faceGroup.add(hole);
-const holeWater = new THREE.Mesh(new THREE.PlaneGeometry(.17, 1), new THREE.MeshBasicMaterial({ color: 0x3d86c6, transparent: true, opacity: .8 })); holeWater.position.set(0, 0, .045); faceGroup.add(holeWater);
-const spoil = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: T.silt, color: 0xcbb592, roughness: 1 }));
-spoil.position.set(0, 0, -.55); spoil.scale.set(.001, .001, .001); spoil.receiveShadow = spoil.castShadow = true; block.add(spoil);
-const tags = [['SS1', 1, 7], ['SS2', 2.5, 16], ['SS3', 4, 24], ['SS4', 5.5, 18], ['SS5', 6.8, 21]].map(([n, d, N]) => { const l = label(`${n} · N ${N}`, { size: .32 }); l.position.set(.95, -d, .2); l.userData.d = d; faceGroup.add(l); return l; });
-
-/* ---------------- the rig: a truck-mounted auger rig, to scale (about 10 m long, mast 9 m) ---------------- */
-const paint = new THREE.MeshStandardMaterial({ color: 0xc8501f, metalness: .35, roughness: .42 }), dark = new THREE.MeshStandardMaterial({ color: 0x23282c, metalness: .5, roughness: .55 });
-const white = new THREE.MeshStandardMaterial({ color: 0xeeece6, metalness: .2, roughness: .35 }), glass = new THREE.MeshStandardMaterial({ color: 0x1d2a33, metalness: .9, roughness: .08 });
-const steelM = new THREE.MeshStandardMaterial({ color: 0x8c969d, metalness: .9, roughness: .3 }), rubber = new THREE.MeshStandardMaterial({ color: 0x151719, roughness: .9 });
-const rig = new THREE.Group(); scene.add(rig);
-const box = (w, h, d, m, x, y, z, r = .06) => { const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; rig.add(b); return b; };
-box(9.6, .45, 1.1, dark, 4.6, 1.05, -1.3);                       // chassis
-box(9.2, .18, 2.5, dark, 4.4, 1.38, -1.3, .03);                   // deck
-box(2.4, 2.3, 2.5, white, 8.6, 2.45, -1.3, .18);                  // cab
-box(.06, 1.0, 2.2, glass, 9.82, 2.95, -1.3, .02);                 // windscreen
-box(1.6, .9, .05, glass, 8.7, 2.95, -.04, .02); box(1.6, .9, .05, glass, 8.7, 2.95, -2.56, .02);
-box(.3, .5, 2.6, dark, 9.85, 1.45, -1.3, .05);                    // bumper
-box(2.2, 1.4, 2.2, paint, 5.6, 2.15, -1.3, .12); box(1.4, 1.1, 1.6, paint, 3.6, 2.0, -1.3, .1);   // engine and hydraulic tank
-box(.9, .6, .9, steelM, 2.2, 1.8, -.9, .08);                      // auger rack
-const beacon = box(.25, .18, .25, new THREE.MeshStandardMaterial({ color: 0xffa31a, emissive: 0xff8a00, emissiveIntensity: .6 }), 8.6, 3.7, -1.3, .05);
-const lamps = [-.65, -1.95].map(z => box(.08, .18, .32, new THREE.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffe2a0, emissiveIntensity: 0 }), 9.92, 1.85, z, .03));
-const wheels = [];
-for (const x of [1.6, 3.0, 8.6]) for (const z of [-.15, -2.45]) { const w = new THREE.Group(), t = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .4, 28), rubber), r = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .42, 16), steelM);
-  w.add(t, r); w.rotation.x = Math.PI / 2; w.position.set(x, .55, z); t.castShadow = true; rig.add(w); wheels.push(w); }
-const jacks = [[1.0, -.05], [1.0, -2.55], [6.6, -.05], [6.6, -2.55]].map(([x, z]) => { const j = new THREE.Group(), leg = new THREE.Mesh(new THREE.BoxGeometry(.18, 1, .18), steelM), pad = new THREE.Mesh(new THREE.BoxGeometry(.45, .08, .45), dark);
-  leg.position.y = -.5; pad.position.y = -1; j.add(leg, pad); j.position.set(x, 1.0, z); j.traverse(o => o.castShadow = true); rig.add(j); return j; });
-/* the mast pivots at its foot behind the deck, over the hole at x 0 */
-const mast = new THREE.Group(); mast.position.set(0, 1.4, -.55); rig.add(mast);
-for (const dz of [-.28, .28]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(.16, 9, .16), paint); rail.position.set(-.22, 4.5, dz); rail.castShadow = true; mast.add(rail); const r2 = rail.clone(); r2.position.x = .22; mast.add(r2); }
-for (let k = 0; k < 18; k++) { const br = new THREE.Mesh(new THREE.BoxGeometry(.06, .7, .06), paint); br.position.set(k % 2 ? .22 : -.22, .4 + k * .5, 0); br.rotation.x = k % 2 ? .9 : -.9; mast.add(br); }
-const crown = new THREE.Mesh(new THREE.BoxGeometry(.7, .35, .8), dark); crown.position.set(0, 9.1, 0); crown.castShadow = true; mast.add(crown);
-const head = new THREE.Mesh(new RoundedBoxGeometry(.8, .7, .8, 2, .08), dark); head.castShadow = true; mast.add(head);
-const auger = new THREE.Group(); scene.add(auger);
-const augerCore = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1, 10), steelM); auger.add(augerCore);
-const helix = (() => { const pts = []; for (let k = 0; k <= 480; k++) { const a = k / 480 * Math.PI * 2 * 40; pts.push(new THREE.Vector3(Math.cos(a) * .09, k / 480 * 16, Math.sin(a) * .09)); }
-  return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 960, .03, 6), new THREE.MeshStandardMaterial({ color: 0x2a2d30, metalness: .7, roughness: .45 })); })();
-auger.add(helix);
-/* the pickup and the logger */
-const pickup = new THREE.Group(); scene.add(pickup);
-{ const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; pickup.add(o); return o; }, body = new THREE.MeshStandardMaterial({ color: 0xe9e7e1, metalness: .4, roughness: .3 });
-  add(new RoundedBoxGeometry(5.6, .9, 2, 3, .2), body, 0, .95, 0); add(new RoundedBoxGeometry(2.6, .85, 1.9, 3, .25), body, .5, 1.75, 0); add(new RoundedBoxGeometry(2.3, .6, 1.95, 2, .1), glass, .5, 1.8, 0);
-  for (const x of [-1.8, 1.8]) for (const z of [-.95, .95]) { const w = add(new THREE.CylinderGeometry(.42, .42, .3, 24), rubber, x, .42, z); w.rotation.x = Math.PI / 2; }
-  pickup.position.set(15, 0, -5.5); pickup.rotation.y = -.25; }
-const person = new THREE.Group(); scene.add(person);
-{ const hv = new THREE.MeshStandardMaterial({ color: 0xe6e020, roughness: .6, emissive: 0x2a2a00 }), jeans = new THREE.MeshStandardMaterial({ color: 0x2c3a4c, roughness: .9 }), skin = new THREE.MeshStandardMaterial({ color: 0xc99872, roughness: .7 });
-  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; person.add(o); return o; };
-  add(new THREE.CapsuleGeometry(.13, .75, 4, 10), jeans, -.1, .5, 0); add(new THREE.CapsuleGeometry(.13, .75, 4, 10), jeans, .1, .5, 0);
-  add(new THREE.CapsuleGeometry(.24, .5, 4, 12), hv, 0, 1.3, 0); add(new THREE.SphereGeometry(.13, 16, 12), skin, 0, 1.78, 0);
-  add(new THREE.SphereGeometry(.16, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), white, 0, 1.84, 0); const book = add(new THREE.BoxGeometry(.22, .28, .03), new THREE.MeshStandardMaterial({ color: 0x7a5b3a }), .22, 1.25, .2); book.rotation.x = -.6;
-  person.position.set(1.6, 0, 1.4); person.rotation.y = -2.3; }
-/* prairie grass: instanced blades around the rig, swaying */
-const grass = (() => { const n = small ? 10000 : 30000, g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-.05, 0, 0, .05, 0, 0, -.02, .55, .01, .02, .55, -.01, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ color: 0xd8bc78, roughness: 1, side: THREE.DoubleSide }), uT = { value: 0 };
-  m.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 ip = instanceMatrix * vec4(0.,0.,0.,1.); transformed.x += position.y * position.y * .25 * sin(uT * 1.7 + ip.x * .35 + ip.z * .2);'); };
-  const im = new THREE.InstancedMesh(g, m, n), mm = new THREE.Matrix4(), col = new THREE.Color();
-  for (let i = 0; i < n; i++) { let x, z; do { x = (Math.random() - .5) * 90 - 4; z = Math.random() * 40 - 8; } while ((Math.abs(x) < 1.2 && Math.abs(z) < 1.2) || (x > -26 && x < 14 && z > 1.5 && z < 26 && Math.random() < .8));
-    const y = z > 0 || !inBlock(x, z) ? hOuter(x, z) : hSite(x, z), hgt = .14 + Math.random() * .26;
-    mm.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * Math.PI, (Math.random() - .5) * .5)), new THREE.Vector3(1, hgt, 1)); im.setMatrixAt(i, mm);
-    im.setColorAt(i, col.setHSL(.11 + Math.random() * .03, .45, .42 + Math.random() * .2)); }
-  im.userData.t = uT; scene.add(im); return im; })();
-/* photo-scanned grass clumps (Poly Haven grass_medium_01, CC0) in the foreground, turned to dry stubble */
-const clumps = new THREE.Group(); scene.add(clumps);
-new GLTFLoader().load('img/models/grass/grass_medium_01_1k.gltf', g => {
-  const meshes = []; g.scene.traverse(o => { if (o.isMesh) meshes.push(o); }); if (!meshes.length) return;
-  const mat = meshes[0].material; mat.transparent = false; mat.alphaTest = 0; mat.depthWrite = true; mat.side = THREE.DoubleSide;
-  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    { float l = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(.42,.33,.17), vec3(.93,.78,.47), smoothstep(.05, .45, l)) * (.55 + l * 1.1); }`); };
-  const per = Math.ceil((small ? 700 : 2200) / meshes.length), m4 = new THREE.Matrix4(), box = new THREE.Box3();
-  meshes.forEach((src, v) => { const geo = src.geometry.clone(); geo.applyMatrix4(src.matrixWorld); box.setFromBufferAttribute(geo.attributes.position); const c = box.getCenter(new THREE.Vector3()); geo.translate(-c.x, -box.min.y, -c.z);
-    const im = new THREE.InstancedMesh(geo, mat, per);
-    for (let i = 0; i < per; i++) { const x = -26 + Math.random() * 40, z = 1.5 + Math.random() * 24.5, sc = .7 + Math.random() * .7;
-      m4.compose(new THREE.Vector3(x, hOuter(x, z) - .02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.random() * 6.28, 0)), new THREE.Vector3(sc, sc * (.8 + Math.random() * .5), sc)); im.setMatrixAt(i, m4); }
-    clumps.add(im); });
-});
-/* the real vehicles: a trailer-mounted auger rig (“XYZ HM 4.1 (a)” by Azrael) and the half-ton that tows it (“2015 Ford F150 King Ranch Edition” by David_Holiday),
-   both CC BY 4.0 from Sketchfab. Each is unpacked, its parts baked in place and sorted: the rig's drill head, kelly and auger ride the mast and spin,
-   and every wheel turns with the distance travelled. The trailer stands with its auger over the hole at x 0, z 0; the truck is hitched ahead of it. */
-rig.visible = false; pickup.visible = false; person.visible = false;
-const convoy = new THREE.Group(); scene.add(convoy);
-const beam = new THREE.SpotLight(0xffe6b0, 0, 70, .5, .55, 1.2); convoy.add(beam, beam.target);
-const VEH = { ready: false, augerBottom: .24, head: null, spin: null, rigWheels: [], truckWheels: [], rigSc: 4.6 / 36.58, rigR: .384, truckR: .4 };
-function unpack(g) {   /* compressed attributes to plain floats, every geometry indexed with uv, so they merge and path trace */
-  const n = new THREE.BufferGeometry();
-  for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k]; if (!a) continue; const arr = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) arr[i * a.itemSize + c] = a.getComponent(i, c); n.setAttribute(k, new THREE.BufferAttribute(arr, a.itemSize)); }
-  const cnt = n.attributes.position.count; if (!n.attributes.uv) n.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(cnt * 2), 2));
-  n.setIndex(g.index ? Array.from(g.index.array) : Array.from({ length: cnt }, (_, i) => i)); if (!n.attributes.normal) n.computeVertexNormals(); return n;
-}
-function bake(root) { root.updateMatrixWorld(true); const out = []; root.traverse(o => { if (o.isMesh) { const g = unpack(o.geometry); g.applyMatrix4(o.matrixWorld); if (o.matrixWorld.determinant() < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); } out.push({ g, m: o.material, name: o.name, box: new THREE.Box3().setFromBufferAttribute(g.attributes.position) }); } }); return out; }
-function assemble(parts, shift) {   /* merges the parts by material; shift moves them so the group's origin is its pivot */
-  const byMat = new Map(); for (const p of parts) { if (shift) p.g.translate(-shift.x, -shift.y, -shift.z); (byMat.get(p.m) || byMat.set(p.m, []).get(p.m)).push(p.g); }
-  const grp = new THREE.Group(); for (const [m, gs] of byMat) { const mesh = new THREE.Mesh(gs.length > 1 ? mergeGeometries(gs) : gs[0], m); mesh.castShadow = mesh.receiveShadow = true; grp.add(mesh); }
-  if (shift) grp.position.copy(shift); return grp;
-}
-const HEAD = new Set([8, 16, 17, 19, 21, 37, 39, 41, 43, 45, 46, 48, 50, 54, 56, 58, 60].map(n => 'Object_' + n)), SPIN = new Set(['Object_23', 'Object_25']);
-const RWA = new Set([123, 125, 127, 129].map(n => 'Object_' + n)), RWB = new Set([133, 135, 137, 139].map(n => 'Object_' + n));
-const truckMats = new Set(), isTruck = o => truckMats.has(o.material);
-const vehiclesReady = (async () => { const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [rg, tg] = await Promise.all([gl.loadAsync('img/models/auger-rig.glb'), gl.loadAsync('img/models/pickup.glb')]);
-  /* the rig, in its own units: origin on the auger axis at the foot of the wheels */
-  const rp = bake(rg.scene), O = new THREE.Vector3(5.25, -3.25, -.7);
-  rp.forEach(p => p.g.translate(-O.x, -O.y, -O.z)); rp.forEach(p => p.box.setFromBufferAttribute(p.g.attributes.position));
-  const pick = set => rp.filter(p => set.has(p.name)), rest = rp.filter(p => !HEAD.has(p.name) && !SPIN.has(p.name) && !RWA.has(p.name) && !RWB.has(p.name));
-  const rigG = new THREE.Group(); rigG.scale.setScalar(VEH.rigSc); convoy.add(rigG);
-  rigG.add(assemble(rest)); VEH.head = assemble(pick(HEAD)); rigG.add(VEH.head);
-  VEH.spin = assemble(pick(SPIN), new THREE.Vector3(0, 0, 0)); VEH.head.add(VEH.spin);
-  const aug = pick(SPIN).reduce((b, p) => b.union(p.box), new THREE.Box3()); VEH.augerBottom = aug.min.y * VEH.rigSc;
-  for (const set of [RWA, RWB]) { const ps = pick(set), b = ps.reduce((bb, p) => bb.union(p.box), new THREE.Box3()), c = b.getCenter(new THREE.Vector3()); c.x = 0;
-    const w = assemble(ps, c); rigG.add(w); VEH.rigWheels.push(w); }
-  /* the truck: plain paint (its texture maps do not survive compression, and it drops the badges); wheels found by where they sit */
-  const tp = bake(tg.scene), mats = new Map();
-  tp.forEach(p => { if (!mats.has(p.m)) { const m = p.m.clone(); m.map = null; m.normalMap = null; m.metalnessMap = null; m.roughnessMap = null; m.emissiveMap = null; m.aoMap = null;
-    const c = m.color, l = c.r + c.g + c.b; if (l > 2.4) { m.metalness = .35; m.roughness = .32; } m.transparent = false; m.opacity = 1; m.alphaMap = null; m.depthWrite = true; if ('transmission' in m) m.transmission = 0; if (m.opacity < 1 || /glass|window/i.test(m.name)) { m.color.setRGB(.06, .08, .1); m.metalness = .9; m.roughness = .05; } m.needsUpdate = true; mats.set(p.m, m); } p.m = mats.get(p.m); });
-  const tb = tp.reduce((b, p) => b.union(p.box), new THREE.Box3()), wr = VEH.truckR / (5.9 / 266), midZ = (tb.min.z + tb.max.z) / 2, cx = (tb.min.x + tb.max.x) / 2;
-  const wheelKey = p => { const c = p.box.getCenter(new THREE.Vector3()), sz = p.box.getSize(new THREE.Vector3());
-    return c.y < tb.min.y + 1.3 * wr && sz.y < 2.6 * wr && sz.z < 2.6 * wr && Math.abs(c.x - cx) > .25 * (tb.max.x - tb.min.x) ? (c.x > cx ? 'R' : 'L') + (c.z > midZ ? 'F' : 'B') : null; };
-  const wheels = {}, body = []; tp.forEach(p => { const k = wheelKey(p); if (k) (wheels[k] ||= []).push(p); else body.push(p); });
-  const truck = new THREE.Group(); truck.add(assemble(body)); mats.forEach(m => truckMats.add(m));
-  for (const k in wheels) { const b = wheels[k].reduce((bb, p) => bb.union(p.box), new THREE.Box3()), c = b.getCenter(new THREE.Vector3()); const w = assemble(wheels[k], c); truck.add(w); VEH.truckWheels.push(w); }
-  truck.scale.setScalar(5.9 / 266); truck.rotation.y = Math.PI; truck.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(truck); truck.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -4.95 - b.max.z); convoy.add(truck);
-  const front = -4.95 - (b.max.z - b.min.z); beam.position.set(0, .9, front); beam.target.position.set(0, 0, front - 30);
-  VEH.truck = truck; VEH.rig = rigG; VEH.ready = true; return VEH; })().catch(e => { console.warn('vehicles', e); return null; });
-
-/* ---------------- the camera path: named views, blended by S.k ---------------- */
-const V = (px, py, pz, tx, ty, tz) => ({ p: new THREE.Vector3(px, py, pz), t: new THREE.Vector3(tx, ty, tz) });
-const views = () => [V(-6.2, 1.45, 7.6, -3.4, 1.55, -2.6), V(-4.2, 1.5, 6.2, .6, .9, -1.6), V(-1.2, 1.8, 9.5, 1.2, .2, 0), V(-.6, .55 - S.tip, 6.4, 1.0, -S.tip, 0),
-  V(0, -2.5, 94, 0, -3.8, 0), V(104, 72, 112, 0, -3, -26), V(46, 24, 30, 4, -3.5, -24), V(.01, 168, -22, 0, 0, -30), V(-98, 56, 88, 6, 0, -30), V(-58, 44, 122, 12, 0, -30), V(-7.4, 1.6, 8.8, -3.4, 1.6, -2.6)];
-const S = { t: 0, sun: .02, k: 0, rig: 0, cover: 1, gw: 0, c7: 0, mast: 0, str: 0, tip: 0, outer: 1, sec: 0, plume: 0, tilt: 0, top: 0, voc: 0, dim: 0, logs: 0, lap: 0, scr: 0, out: 0, stars: 0, beam: 0,
-  nt: 0, hero: 1, card: 0, c1: 0, c2: 0, c3: 0, c4: 0, c5: 0, c6: 0, drive: 0 };
-const LAYERS = [[0, 0.3, "0-0.3 topsoil, silty, moist, black", "TOPSOIL", "silty, moist, black"], [0.3, 2.2, "0.3-2.2 ML sandy, some clay, firm, moist, light brown, trace oxide staining, aeolian", "SILT (ML)", "sandy, some clay, low plastic, firm, moist, light brown, trace oxide staining (AEOLIAN)"], [2.2, 4.8, "2.2-4.8 SP fine to medium grained, trace silt, compact, wet, brown, glaciofluvial", "SAND (SP)", "fine to medium grained, trace silt, poorly graded, compact, wet, brown (GLACIOFLUVIAL)"], [4.8, 7, "4.8-7 CI silty, some sand, trace gravel, stiff, moist, grey, trace coal, till", "CLAY (CI)", "silty, some sand, trace gravel, medium plastic, stiff, moist, grey, trace coal (TILL)"]], SAMPLES = [["SS1", 1, 7], ["SS2", 2.5, 16], ["SS3", 4, 24], ["SS4", 5.5, 18], ["SS5", 6.8, 21]], ELEV = 670.80;
-const el = { hero: q('#ch-hero'), card: q('#ch-card'), c1: q('#ch-sec'), c2: q('#ch-3d'), c3: q('#ch-map'), c4: q('#ch-logs'), c5: q('#ch-app'), c6: q('#ch-out'), c7: q('#ch-gw'), dim: q('#dim'),
-  pages: qa('#ch-logs .lpage'), figs: qa('#ch-out .lpage'), lid: q('.lid'), laptop: q('.laptop'), screens: qa('.screen img'), dots: qa('.sdots i'),
-  depth: q('#d-m'), el: q('#d-el'), typed: q('#d-typed'), reads: q('#d-reads'), ev: q('#d-ev') };
-const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const SKYC = [[.035, .35, 1.25], [.2, .5, .78], [.5, .3, .5], [.22, .5, .6], [.03, .85, .72], [-.12, .9, .3]];   // sun height, turbidity factor, exposure through the day
-let shown = -2, evShown = null, clock = 0;
-function render() {
-  const vw = innerWidth, vh = innerHeight;
-  /* time of day: dawn, then day while we are underground, then dusk behind the overlays, then night */
-  const want = S.t < 1.6 ? 'dawn' : S.t < 3.6 ? 'day' : 'dusk'; useSky(want);
-  const sk = SKIES[skyNow || 'dawn'], night = Math.max(clamp(S.t - 4, 0, 1), S.nt);
-  if (sk.rot != null) { sunDir.set(Math.cos(sk.az) * Math.cos(sk.el), Math.sin(sk.el), Math.sin(sk.az) * Math.cos(sk.el)).normalize();
-    sun.position.copy(sunDir).multiplyScalar(160).add(new THREE.Vector3(0, 0, -10)); sun.target.position.set(0, 0, -10); }
-  sun.intensity = sk.sun * (1 - night) * (sk.el > .02 ? 1 : .4); sun.color.set(skyNow === 'day' ? 0xfff4e6 : 0xffd2a0);
-  scene.backgroundIntensity = lerp(1, .025, night); scene.environmentIntensity = lerp(1, .05, night); renderer.toneMappingExposure = (skyNow === 'day' ? .62 : skyNow === 'dusk' ? .95 : .85) * lerp(1, .9, S.tilt) * lerp(1, .3, night);
-  studio.material.opacity = clamp(1 - S.outer * 1.25, 0, 1); studio.visible = studio.material.opacity > .01;
-  scene.fog.color.set(sk.fog).multiplyScalar(lerp(1, .12, night)); hemi.intensity = .25 * (1 - night);
-  stars.material.opacity = S.stars;
-  /* the camera */
-  const VW = views(), kk = clamp(S.k, 0, VW.length - 1), a = Math.min(VW.length - 2, Math.floor(kk)), b = kk - a, e = b * b * (3 - 2 * b);
-  const pos = VW[a].p.clone().lerp(VW[a + 1].p, e), tgt = VW[a].t.clone().lerp(VW[a + 1].t, e);
-  const aspect = vw / vh; let fov = 40;
-  if (aspect < 1.3) { /* tall screens: a wider lens keeps the same width in view, and the wide views step back a little */
-    const want = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(33)) / aspect) * 180 / Math.PI, wide = clamp((kk - 3) / 1.2, 0, 1);
-    fov = Math.min(lerp(54, 82, wide), want); pos.sub(tgt).multiplyScalar(lerp(1, 1.3, wide) * (kk < 3 ? lerp(1, 1.25, clamp(kk, 0, 1)) : 1)).add(tgt); }
-  camera.position.copy(pos); camera.lookAt(tgt); camera.aspect = aspect; camera.fov = fov; camera.updateProjectionMatrix();
-  /* the land fades back while the site block stands alone */
-  groundMat.opacity = far.material.opacity = S.outer; outer.visible = far.visible = S.outer > .01 && !(S.k > 2.45 && S.k < 3.7); props.visible = S.outer > .3; grass.visible = S.outer > .05 && S.top < .5 && (S.k < 2.6 || S.k > 9.6); clumps.visible = grass.visible; deep.visible = S.tilt < .3;
-  outer.material.depthWrite = S.outer > .99;
-  topU.uContour.value = S.tilt; topU.uVoc.value = S.voc; topU.uOrtho.value = clamp(S.tilt * 1.4, 0, 1) * (SITE ? 1 : 0); topMat.normalScale.setScalar(.9 * (1 - topU.uOrtho.value));
-  faceGroup.visible = !(S.k < 2.45 || (S.k > 8.5 && S.tilt < .05 && S.outer > .12));
-  const rs = S.tilt < .02; if (topMesh.receiveShadow !== rs) { topMesh.receiveShadow = rs; topMat.needsUpdate = true; } topU.uRelief.value = clamp(S.tilt * 1.4, 0, 1);
-  /* the rig */
-  convoy.position.set(0, hSite(0, -5), S.rig - S.drive);
-  const stroke = 1.05, inStroke = S.tip > 0 ? S.tip - Math.floor(S.tip / stroke - 1e-6) * stroke : 0, drilling = S.str > .01 && S.k > 2.3 && S.k < 3.8 && S.tip < 6.99;
-  if (VEH.ready) { VEH.head.position.y = -inStroke / VEH.rigSc; VEH.spin.rotation.y = drilling ? clock * 7 : S.tip * 9;
-    const z = convoy.position.z; VEH.rigWheels.forEach(w => w.rotation.x = z / VEH.rigR); VEH.truckWheels.forEach(w => w.rotation.x = -z / VEH.truckR); }
-  const headWorldY = VEH.augerBottom - inStroke;
-  auger.visible = S.str > .01 && S.drive < .05 && S.tip > headWorldY * -1 + .001; auger.position.set(0, -S.tip, 0); auger.rotation.y = VEH.spin ? VEH.spin.rotation.y : 0;
-  const len = Math.max(.001, headWorldY + S.tip); augerCore.scale.y = len; augerCore.position.y = len / 2; helix.scale.y = Math.max(.001, len / 16);
-  hole.scale.y = Math.max(.001, S.tip); hole.position.y = -S.tip / 2;
-  const wetH = S.tip > 2.6 ? Math.min(S.tip, 7) - 2.4 : 0; holeWater.scale.y = Math.max(.001, wetH); holeWater.position.y = -2.4 - wetH / 2; holeWater.visible = wetH > 0;
-  spoil.scale.set(clamp(S.tip / 7, .001, 1) * .9, clamp(S.tip / 7, .001, 1) * .35, clamp(S.tip / 7, .001, 1) * .7);
-  tags.forEach(l => l.visible = S.tip >= l.userData.d && S.sec < .5 && S.k < 4);
-  beam.intensity = S.beam * 80;
-  /* the section */
-  colMat.opacity = S.sec; contactMat.opacity = S.sec * .85; plume.material.opacity = S.plume * (1 - S.top);
-  secGroup.children.forEach(o => { if (o.isSprite) { o.material.opacity = S.sec * (1 - S.tilt); o.visible = S.sec > .02 && S.tilt < .98; } });
-  wellGroup.children.forEach(o => { if (o.isSprite) { o.material.opacity = S.top; o.visible = S.top > .02; } });
-  flow.userData.m.opacity = S.voc * S.top; flow.visible = S.voc * S.top > .01;
-  grass.userData.t.value = clock;
-  const gw = S.gw; gwU.uGw.value = gw; gwU.uT.value = clock; wtMat.opacity = .82 * gw; wt.visible = arrows.visible = runoff.visible = gw > .01; arrows.material.opacity = .9 * gw;
-  if (gw > .01) stepArrows(Math.min(.05, clockDt));
-  const see = 1 - .72 * gw, seeing = gw > .01;
-  for (const m of [topMat, ...soil.map(x => x[2])]) { if (m.transparent !== seeing) { m.transparent = seeing; m.needsUpdate = true; } m.opacity = see; m.depthWrite = !seeing; }
-  below.forEach(o => o.visible = gw > .01); pvcM.opacity = screenM.opacity = gw;
-  /* the words, the logs, the laptop and the figures (HTML over the scene) */
-  el.dim.style.opacity = S.dim;
-  const show = (n, v, dy = 24) => { if (!n) return; n.style.opacity = v; n.style.transform = `translateY(${(1 - v) * dy}px)`; n.style.visibility = v > .01 ? 'visible' : 'hidden'; };
-  show(el.hero, S.hero, -40); show(el.card, S.card); show(el.c1, S.c1); show(el.c2, S.c2); show(el.c3, S.c3); show(el.c4, S.c4, 0); show(el.c5, S.c5, 0); show(el.c6, S.c6, 0); show(el.c7, S.c7);
-  const narrow = vw < 760, fan = (ps, v) => ps.forEach((p, j) => { const o = clamp(Math.min(v, 1) * 1.7 - j * .35, 0, 1), gone = Math.max(0, v - 1), spread = [-1, 0, 1][j];
-    p.style.transform = `translate(${spread * (narrow ? 14 : 25) * o}vw, ${(1 - o) * 110 - gone * 130 + Math.abs(spread) * (narrow ? 4 : 2) * o}vh) rotate(${spread * 5 * o}deg)`; p.style.zIndex = j === 1 ? 2 : 1; });
-  fan(el.pages, S.logs); fan(el.figs, S.out);
-  const sm = (a0, b0, v) => { const kq = clamp((v - a0) / (b0 - a0), 0, 1); return kq * kq * (3 - 2 * kq); };
-  el.laptop.style.transform = `translateY(${(1 - sm(0, .35, S.lap)) * 70 - Math.max(0, S.lap - 1) * 130}vh) scale(${lerp(.9, 1, sm(0, .35, S.lap))})`;
-  el.lid.style.transform = `rotateX(${lerp(-88, 0, sm(.25, .6, S.lap))}deg)`;
-  el.screens.forEach((s, j) => { s.style.transform = `translateX(${(j - S.scr) * 100}%)`; }); el.dots.forEach((d, j) => d.classList.toggle('on', Math.round(S.scr) === j));
-  if (S.card > .01) {
-    const d = clamp(S.tip, 0, 7);
-    el.depth.textContent = d.toFixed(2) + ' m'; el.el.textContent = 'el. ' + (ELEV - d).toFixed(2) + ' m';
-    const n = d >= 6.98 ? 4 : LAYERS.findIndex(l => d >= l[0] && d < l[1]);
-    if (n !== shown) { shown = n;
-      if (n === 4) { el.typed.textContent = 'Termination: Target depth reached'; el.reads.innerHTML = '<b>END OF BOREHOLE AT 7.00 M</b>, target depth reached'; }
-      else if (n >= 0) { const l = LAYERS[n]; el.typed.textContent = l[2]; el.reads.innerHTML = `<b>${l[3]}</b>, ${l[4]}`; } }
-    const ev = [];
-    if (d > 2.6) ev.push('<span class="w">Water inflow at 2.60 m; it settles at 2.40 m</span>');
-    for (const [nm, zz, N] of SAMPLES) if (d >= zz && d - zz < .7) ev.push(`<span>${nm}, split spoon at ${zz.toFixed(2)} m: N = ${N}</span>`);
-    const evh = ev.join(''); if (evh !== evShown) { evShown = evh; el.ev.innerHTML = evh; }
-  }
-}
-function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); }
-size(); addEventListener('resize', size);
-let last = performance.now();
-/* ---------------- the cover: the parked rig and truck, path traced (three-gpu-pathtracer), developing from a quick render ---------------- */
-const coverCanvas = q('#cover3d');
-const coverOK = !!coverCanvas && !reduce && !small && (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
-let PT = null, coverCam = null, coverR = null;
-if (coverOK) (async () => {
-  const [{ WebGLPathTracer }, veh, sk] = await Promise.all([import('three-gpu-pathtracer'), vehiclesReady, loadSky('dawn')]); if (!veh || S.cover < .02) return;
-  coverR = new THREE.WebGLRenderer({ canvas: coverCanvas, antialias: false });
-  coverR.setPixelRatio(1); coverR.toneMapping = THREE.ACESFilmicToneMapping; coverR.toneMappingExposure = .9; coverR.outputColorSpace = THREE.SRGBColorSpace; coverR.setSize(innerWidth, innerHeight, false);
-  const sc2 = new THREE.Scene(), root = new THREE.Group(); root.rotation.y = -sk.rot; sc2.add(root);
-  const hdr = await new Promise((res, rej) => rgbe.load(`img/sky/${sk.id}-1k.hdr`, res, undefined, rej)); hdr.mapping = THREE.EquirectangularReflectionMapping; sc2.environment = hdr; sc2.background = hdr;
-  const gt = T.grass.clone(), gn = T.grassN.clone(); gt.repeat.set(90, 90); gn.repeat.set(90, 90); gt.needsUpdate = gn.needsUpdate = true;
-  const y0 = hSite(0, -5), ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: gt, normalMap: gn, roughness: 1, color: 0xd9c9a0 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = y0; root.add(ground);
-  const cv = convoy.clone(true), solid = new Map(); cv.traverse(o => { if (o.isLight) o.visible = false;
-    if (o.isMesh && VEH.truck && VEH.truck.getObjectById && isTruck(o)) { const m = o.material; if (!solid.has(m)) solid.set(m, new THREE.MeshStandardMaterial({ color: m.color, metalness: Math.min(.4, m.metalness), roughness: Math.max(.25, m.roughness), side: THREE.DoubleSide })); o.material = solid.get(m); } }); cv.position.set(0, y0, 0); root.add(cv);
-  coverCam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .1, 3000); root.add(coverCam);
-  const v0 = views()[0]; coverCam.position.copy(v0.p); root.updateMatrixWorld(true); coverCam.lookAt(root.localToWorld(v0.t.clone()));
-  PT = new WebGLPathTracer(coverR); Object.assign(PT, { bounces: 4, renderScale: .75, minSamples: 3, fadeDuration: 900, filteredGlossyFactor: .5, renderDelay: 0 }); PT.tiles.set(1, 1);
-  PT.setScene(sc2, coverCam); coverCanvas.classList.add('on');
-  addEventListener('resize', () => { coverR.setSize(innerWidth, innerHeight, false); coverCam.aspect = innerWidth / innerHeight; coverCam.updateProjectionMatrix(); PT.updateCamera(); });
-})().catch(e => console.warn('cover', e));
-let clockDt = 0;
-renderer.setAnimationLoop(now => { clockDt = Math.min(.05, (now - last) / 1000); clock += clockDt; last = now; render();
-  if (coverCanvas) coverCanvas.style.opacity = PT ? S.cover : 0;
-  if (PT && S.cover > .01 && PT.samples < 500) PT.renderSample();
-  if (!(PT && S.cover > .995 && PT.samples > 6)) renderer.render(scene, camera); });
-window.__story = { S, render, scene, camera, topU, topMesh, faceGroup, grass, clumps, block, get PT() { return PT; } };
-
-if (!window.gsap || !window.ScrollTrigger || reduce) {
-  Object.assign(S, { t: 1.2, sun: .3, rig: 0, mast: 1, k: 0 }); html.classList.add('still3d');
-} else {
-  gsap.registerPlugin(ScrollTrigger);
-  html.classList.add('anim');
-  const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '#story', start: 'top top', end: 'bottom bottom', scrub: .9, invalidateOnRefresh: true } });
-  tl.to(S, { t: 1, duration: 2.3, ease: 'sine.inOut' }, 0)
-    .to(S, { cover: 0, duration: .6, ease: 'power1.in' }, .1)
-    .to(S, { hero: 0, duration: .8, ease: 'power1.in' }, .4)
-    .to(S, { k: 1, duration: 1.2, ease: 'sine.inOut' }, .5)
-    .to(S, { k: 2, duration: .9, ease: 'sine.inOut' }, 1.7)
-    .to(S, { str: 1, duration: .1 }, 2.4)
-    .to(S, { card: 1, duration: .3 }, 2.5)
-    .to(S, { tip: 7, duration: 5 }, 2.6)
-    .to(S, { k: 3, duration: .5, ease: 'sine.inOut' }, 2.6)
-    .to(S, { t: 2, duration: 5 }, 2.6)
-    .to(S, { card: 0, duration: .35 }, 7.8)
-    .to(S, { k: 4, duration: 1.5, ease: 'power2.inOut' }, 7.9)
-    .to(S, { sec: 1, duration: 1.1, ease: 'power1.out' }, 8.7)
-    .to(S, { plume: 1, duration: 1, ease: 'power1.out' }, 9.1)
-    .to(S, { c1: 1, duration: .4 }, 8.8).to(S, { c1: 0, duration: .4 }, 10.2)
-    .to(S, { k: 5, duration: 1.8, ease: 'power2.inOut' }, 10.4)
-    .to(S, { outer: 0, duration: 1, ease: 'power1.inOut' }, 10.5)
-    .to(S, { tilt: 1, duration: 1.2 }, 11.0)
-    .to(S, { c2: 1, duration: .4 }, 11.6).to(S, { c2: 0, duration: .4 }, 13.0)
-    /* the water: the ground goes see-through, the water table, the wells and the runoff come up */
-    .to(S, { k: 6, duration: 1.6, ease: 'power2.inOut' }, 13.2)
-    .to(S, { gw: 1, duration: 1.2, ease: 'power1.inOut' }, 13.6)
-    .to(S, { c7: 1, duration: .4 }, 14.2).to(S, { c7: 0, duration: .4 }, 16.0)
-    .to(S, { gw: 0, duration: .8 }, 16.2)
-    .to(S, { k: 7, top: 1, duration: 1.6, ease: 'power2.inOut' }, 16.2)
-    .to(S, { voc: 1, duration: 1.2 }, 17.1)
-    .to(S, { t: 3, duration: 3 }, 16.2)
-    .to(S, { c3: 1, duration: .4 }, 17.4).to(S, { c3: 0, duration: .4 }, 18.8)
-    .to(S, { k: 8, top: 0, duration: 2, ease: 'power2.inOut' }, 18.9)
-    .to(S, { dim: .55, duration: .6 }, 18.9)
-    .to(S, { logs: 1, duration: 1.4, ease: 'power2.out' }, 19.0)
-    .to(S, { c4: 1, duration: .4 }, 19.2)
-    .to(S, { logs: 2, duration: 1, ease: 'power2.in' }, 20.8).to(S, { c4: 0, duration: .3 }, 21.0)
-    .to(S, { k: 9, duration: 5, ease: 'sine.inOut' }, 21.0)
-    .to(S, { lap: 1, c5: 1, duration: 1.2, ease: 'power2.out' }, 21.4)
-    .to(S, { scr: 2, duration: 2.2, ease: 'power1.inOut' }, 22.5)
-    .to(S, { lap: 2, c5: 0, duration: 1, ease: 'power2.in' }, 24.8)
-    .to(S, { out: 1, c6: 1, duration: 1.3, ease: 'power2.out' }, 25.5)
-    .to(S, { out: 2, c6: 0, duration: 1, ease: 'power2.in' }, 27.0)
-    .to(S, { dim: 0, voc: 0, tilt: 0, sec: 0, plume: 0, duration: .8 }, 27.4)
-    .to(S, { t: 3.7, duration: .01 }, 27.2)
-    .to(S, { k: 10, duration: 2, ease: 'power2.inOut' }, 27.6).to(S, { outer: 1, duration: .9, ease: 'power1.inOut' }, 27.5)
-    .to(S, { tip: 0, str: 0, duration: .01 }, 28.0)
-    .to(S, { t: 4, duration: 2 }, 27.6);
-  const night = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '#after', start: 'top bottom', end: 'bottom bottom', scrub: .9 } });
-  night.fromTo(S, { nt: 0, stars: 0, beam: 0 }, { nt: 1, stars: 1, beam: 1, duration: 1, immediateRender: false }, 0)
-    .fromTo(S, { mast: 1 }, { mast: 0, duration: .4, immediateRender: false }, .2)
-    .fromTo(S, { drive: 0 }, { drive: 90, duration: 1.4, ease: 'power1.in', immediateRender: false }, .7);
-}
-
-</script>
+<footer class="foot"><div class="wrap">
+  <div class="frame">
+    <div><span class="lbl">Borehole Field Log</span><span>Logging for Alberta and Saskatchewan</span></div>
+    <div><span class="lbl">Version</span><span id="foot-ver">—</span></div>
+    <div><span class="lbl">Links</span><span><a href="guide.html">User guide</a> · <a href="https://github.com/kschreiner03/borehole-field-log/releases">All versions</a> · <a href="https://github.com/kschreiner03/borehole-field-log">Source</a></span></div>
+    <div><span class="lbl">Notes</span><span>© 2026 · <a href="https://github.com/kschreiner03/borehole-field-log/blob/main/build/privacy-policy.txt">Privacy</a></span></div>
+  </div>
+  <p class="credit">The logs, figures and app screens are fictional examples made in the app.</p>
+</div></footer>
 <script>
 /* ---------- the layer line: read a typed layer the way the app does (soil, modifiers, state, moisture, colour, origin) ---------- */
 (() => {
@@ -1013,7 +362,7 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href^="#
   for (const ln of notes.split('\n').map(x => x.trim()).filter(Boolean)) { if (/^[-*] /.test(ln)) ul.push(`<li>${esc(ln.slice(2))}</li>`); else { flush(); out.push(`<p>${esc(ln.replace(/^#+\s*/, ''))}</p>`); } }
   flush(); $('dl-notes').innerHTML = out.join('') || `<p>See <a href="${ALL}">the release on GitHub</a>.</p>`;
   if (!rel) $('dl-new').hidden = true;
-  show(os);
+  show(asset(os) ? os : mine || os);
 })();
 </script>
 </body>
