@@ -9914,9 +9914,11 @@ function pageSVG(b, pi, pn, sheet = logSheet(b, pi)) {   // sheet: [no, of]
   // project, client and location shrink a little, then wrap onto two lines, rather than being cut off
   const tbFw = (s0, sz) => textW(String(s0), `${(sz * F).toFixed(2)}px Arial,Helvetica,sans-serif`), tbW = X1 - 220 - (M + 162) - 8, tbLine = (x, y, t) => {
     for (const s of [9, 8]) if (tbFw(t, s) <= tbW) return T(x, y, t, { s });
-    const words = t.split(' '); let a = ''; while (words.length && tbFw((a + ' ' + words[0]).trim(), 7.8) <= tbW) a = (a + ' ' + words.shift()).trim();
-    let c = words.join(' '); while (c.length > 2 && tbFw(c, 7.8) > tbW) c = c.replace(/.?…?$/, '') + '…';
-    return T(x, y - 5, a, { s: 7.8 }) + T(x, y + 5.5, c, { s: 7.8 });
+    // two lines, measured, at 7.8 and only a little smaller if needed; … only when even the smallest size cannot hold it
+    const fnt = sz => `${(sz * F).toFixed(2)}px Arial,Helvetica,sans-serif`;
+    let s2 = 6.4, ls = null; for (const sz of [7.8, 7.3, 6.8, 6.4]) { const l = remarkLines(t, tbW, fnt(sz), 99); if (l.length <= 2) { s2 = sz; ls = l; break; } }
+    ls ||= remarkLines(t, tbW, fnt(s2), 2); const h = s2 * F * 1.08;
+    return ls.length < 2 ? T(x, y, ls[0] || '', { s: s2 }) : T(x, y - h / 2 + 1, ls[0], { s: s2 }) + T(x, y + h / 2 + 1, ls[1], { s: s2 });
   };
   o.push(...[['Project', b.project], ['Client', b.client], ['Location', b.location]].map(([h, v], i) => tbLine(M + 162, tb + 46 + i * 20, `${h}: ${v || '—'}`)));
   o.push(line(X1 - 220, tb, X1 - 220, tb + tbH));
@@ -9925,16 +9927,18 @@ function pageSVG(b, pi, pn, sheet = logSheet(b, pi)) {   // sheet: [no, of]
   o.push(T(X1 - 8, tb + (wid ? 64 : 50), `${S.co.projLabel || 'Project No.'}: ${b.projNo || '—'}`, { s: 9, a: 'end' }), T(X1 - 8, tb + (wid ? 82 : 68), `Sheet ${sheet[0]} of ${sheet[1]}`, { s: 9, a: 'end' }));
   // information band
   // the details band: each item wraps onto two lines rather than being cut off
-  const ib = tb + tbH, ibH = 58, cw = (W - 2 * M) / 3, ibLine = 8 * F * 1.18;
-  o.push(`<rect x="${M}" y="${ib}" width="${W - 2 * M}" height="${ibH}" style="fill:var(--panel-2);stroke:var(--ink)" stroke-width=".8"/>`);
+  const cw = (W - 2 * M) / 3;
   const infos = [[`Contractor / rig: ${[b.contractor, b.rig].filter(Boolean).join(' / ') || '—'}`, `Coordinates: ${b.easting != null ? `${b.easting} E, ${b.northing} N` : '—'}${b.crs ? ' (' + b.crs + ')' : ''}`],
     [`Method: ${[b.method, b.diameter != null ? `${diaD(b.diameter)} ${DIA()} dia.` : ''].filter(Boolean).join(', ') || '—'}`, `Ground elev.: ${b.elevation != null ? `${fx(b.elevation)} ${U} ${b.datum || ''}` : '—'}`],
     [`Date: ${[b.date, b.dateEnd].filter(Boolean).join(' to ') || '—'}`, `Logged / reviewed: ${[b.logger, b.reviewer].filter(Boolean).join(' / ') || '—'}`]];
-  infos.forEach((pair, i) => { if (i) o.push(line(M + cw * i, ib, M + cw * i, ib + ibH, 'var(--line)'));
-    // the column's items one under the other; a long item takes two lines and pushes the next down
-    const n = Math.round(44 / f), its = pair.map(t => { const ls = wrap(t, n); return ls.length > 2 ? [ls[0], ls[1].slice(0, n - 1) + '…'] : ls; }), all = its.reduce((a, ls) => a + ls.length, 0);
-    const sh = all > 3 ? ibLine * Math.min(1, (ibH - 10) / (all * ibLine + 3)) : ibLine;   // four lines: a touch tighter so they fit the band
-    let yy = ib + 6 + sh * .8; its.forEach(ls => { ls.forEach(l => { o.push(T(M + cw * i + 5, yy, l, { s: 8 })); yy += sh; }); yy += 3; }); });
+  // each column's items one under the other, wrapped to the column's measured width. Long text first takes more lines, then a
+  // slightly smaller size; only if a column still cannot fit does the band grow (up to 84 px), so nothing is cut off
+  const ibFit = pair => { for (const sz of [8, 7.5, 7, 6.5]) { const lh = sz * F * 1.16, its = pair.map(t => remarkLines(t, cw - 10, `${(sz * F).toFixed(2)}px Arial,Helvetica,sans-serif`, 99)), h = its.reduce((a, ls) => a + ls.length, 0) * lh + 3 * (its.length - 1) + 8; if (h <= 58 || sz === 6.5) return { sz, lh, its, h }; } };
+  const ibCols = infos.map(ibFit), ib = tb + tbH, ibH = Math.min(84, Math.max(58, ...ibCols.map(c => c.h)));
+  o.push(`<rect x="${M}" y="${ib}" width="${W - 2 * M}" height="${ibH}" style="fill:var(--panel-2);stroke:var(--ink)" stroke-width=".8"/>`);
+  ibCols.forEach(({ sz, lh, its }, i) => { if (i) o.push(line(M + cw * i, ib, M + cw * i, ib + ibH, 'var(--line)'));
+    let left = Math.floor((ibH - 8 - 3 * (its.length - 1)) / lh + 1e-6), yy = ib + 4 + lh * .82;
+    its.forEach(ls => { const k = Math.max(1, Math.min(ls.length, left)); ls.slice(0, k).forEach((l, j) => { o.push(T(M + cw * i + 5, yy, j === k - 1 && k < ls.length ? l.replace(/.?$/, '…') : l, { s: sz })); yy += lh; }); left -= k; yy += 3; }); });
   // columns
   const cols = []; let x = M;
   const add = (k, w, h1, h2 = '') => { cols.push({ k, x, w, h1, h2 }); x += w; };
