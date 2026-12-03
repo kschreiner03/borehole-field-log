@@ -9852,7 +9852,14 @@ function pdfCols(b) {
   for (const k of PDF_DROP) { if (room() >= 190) break; if (on.has(k) && (S.co.cols?.[k] || 'auto') === 'auto') { on.delete(k); dropped.push(k); } }
   return { on, dropped, room: room() };
 }
-function pageSVG(b, pi, pn, sheet) {   // sheet: [no, of] when the page is one of a set (all logs in one PDF), else the borehole's own
+/* sheet numbers run through the project: its boreholes in name order (BH1, BH2…), each taking as many sheets as its log has
+   pages, so a borehole keeps the same sheet numbers whether printed alone or with the rest; adding a borehole renumbers */
+function logSheet(b, pi) {
+  const list = sortedList().filter(x => (x.project || '') === (b.project || '')); let no = 0, tot = 0;
+  for (const x of list) { const n = pageCount(x); if (x.id === b.id) no = tot + pi + 1; tot += n; }
+  return no ? [no, tot] : [pi + 1, pageCount(b)];
+}
+function pageSVG(b, pi, pn, sheet = logSheet(b, pi)) {   // sheet: [no, of]
   const { W, H, M } = PG, U = LEN(), D = pageDepth(b);
   const d0 = pi * D, d1 = d0 + D;                         // display units
   const well = b.well?.installed && b.well.screenTop != null && b.well.screenBottom != null && colOn(b, 'well') ? b.well : null;
@@ -9889,7 +9896,7 @@ function pageSVG(b, pi, pn, sheet) {   // sheet: [no, of] when the page is one o
   o.push(line(X1 - 220, tb, X1 - 220, tb + tbH));
   o.push(fitT(X1 - 8, tb + 22, `BOREHOLE ${b.name}`, 220 - 16, { s: 14 / Math.max(1, f), w: 700, c: 'var(--accent-2)', a: 'end' }));
   const wid = wellId(b); if (wid) o.push(fitT(X1 - 8, tb + 42, `WELL ${wid}`, 220 - 16, { s: 11 / Math.max(1, f), w: 700, c: 'var(--water)', a: 'end' }));
-  o.push(T(X1 - 8, tb + (wid ? 64 : 50), `${S.co.projLabel || 'Project No.'}: ${b.projNo || '—'}`, { s: 9, a: 'end' }), T(X1 - 8, tb + (wid ? 82 : 68), `Sheet ${sheet ? sheet[0] : pi + 1} of ${sheet ? sheet[1] : pn}`, { s: 9, a: 'end' }));
+  o.push(T(X1 - 8, tb + (wid ? 64 : 50), `${S.co.projLabel || 'Project No.'}: ${b.projNo || '—'}`, { s: 9, a: 'end' }), T(X1 - 8, tb + (wid ? 82 : 68), `Sheet ${sheet[0]} of ${sheet[1]}`, { s: 9, a: 'end' }));
   // information band
   // the details band: each item wraps onto two lines rather than being cut off
   const ib = tb + tbH, ibH = 58, cw = (W - 2 * M) / 3, ibLine = 8 * F * 1.18;
@@ -10124,9 +10131,7 @@ async function pdfLogs(list) {
   if (!window.PDFLib) { toast('The PDF library did not load. Check your connection and try again.'); return; }
   toast('Creating PDF…');
   try {
-    // one borehole: its own Sheet 1 of n; several in one file: sheets numbered through the file, so each matches its PDF page
-    const counts = list.map(pageCount), tot = counts.reduce((a, n) => a + n, 0); let no = 0;
-    const pages = list.flatMap((b, k) => Array.from({ length: counts[k] }, (_, i) => ({ svg: pageSVG(b, i, counts[k], list.length > 1 ? [++no, tot] : null) })));
+    const pages = list.flatMap(b => { const n = pageCount(b); return Array.from({ length: n }, (_, i) => ({ svg: pageSVG(b, i, n) })); });   // sheet numbers: logSheet
     const doc = await PDFLib.PDFDocument.load(await pagesPdf(pages));
     doc.setTitle(list.length === 1 ? `Borehole ${list[0].name}` : 'Borehole logs'); doc.setCreator(S.co.name || 'Borehole Field Log'); doc.setProducer('Borehole Field Log');
     const base = list.length === 1 ? `${list[0].projNo ? list[0].projNo + '-' : ''}${list[0].name}${list[0].status === 'issued' ? '-Rev' + (list[0].issued?.rev ?? list[0].rev) : '-DRAFT'}` : `${list[0].projNo || 'borehole'}-logs`;
