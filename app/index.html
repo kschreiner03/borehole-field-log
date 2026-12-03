@@ -9775,22 +9775,23 @@ function openIssueAll() {
   const list = projList().filter(b => b.status !== 'issued' && !b.example && !b.planned), done = projList().filter(b => b.status === 'issued').length;
   if (!list.length) { toast(done ? 'Every log in this project is already issued.' : 'No logs to issue in this project.'); return; }
   dialog(`Issue all logs${curProj() ? ' — ' + esc(curProj()) : ''}`, `
-    <p class="note" style="margin:0">Tick the logs to issue. Each is locked against edits and keeps its own revision number.${done ? ` ${done} log${done > 1 ? 's are' : ' is'} already issued and not listed.` : ''}</p>
+    <p class="note" style="margin:0">Tick the logs to issue. Each is locked against edits. Leave Revision blank to issue each at its own revision, or set one revision for all.${done ? ` ${done} log${done > 1 ? 's are' : ' is'} already issued and not listed.` : ''}</p>
     <div class="actions"><button class="btn link" data-act="isa-all">Select all</button><button class="btn link" data-act="isa-none">Clear</button></div>
     <ul class="plist">${list.map(b => { const n = checkLog(b).length; return `<li><label class="check" style="flex:1"><input type="checkbox" data-isapick="${esc(b.id)}" checked> <b>${esc(b.name)}</b> <span class="tag">Rev ${b.rev ?? 0} · ${b.status === 'review' ? 'for review' : 'draft'}</span>${n ? `<span class="tag" style="color:var(--warn)">${n} item${n > 1 ? 's' : ''} to review</span>` : '<span class="tag" style="color:var(--ok)">no problems</span>'}</label></li>`; }).join('')}</ul>
-    <div class="fields" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="fields" style="grid-template-columns:1fr 1fr 1fr 1fr">
+      <div class="fld"><label for="isa-rev">Revision</label><input id="isa-rev" type="number" min="0" step="1" placeholder="Each log's own" title="Blank: each log is issued at its own revision. A number: every ticked log is issued at that revision."></div>
       <div class="fld"><label for="isa-date">Issue date</label><input id="isa-date" type="date" value="${today()}"></div>
       <div class="fld"><label for="isa-by">Issued by</label><input id="isa-by" type="text" value="${esc(list[0].reviewer || S.me || '')}"></div>
       <div class="fld"><label for="isa-note">Purpose</label><input id="isa-note" type="text" list="isa-purposes" value="Issued for use"><datalist id="isa-purposes"><option value="Issued for use"><option value="Issued for review"><option value="Issued for information"><option value="Final"></datalist></div>
     </div>`,
     `<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="do-issue-all" id="isa-go">Issue</button>`);
-  isaCount();
+  $('#isa-rev').addEventListener('input', isaCount); isaCount();
 }
-function isaCount() { const n = document.querySelectorAll('[data-isapick]:checked').length, go = $('#isa-go'); if (go) { go.disabled = !n; go.textContent = n ? `Issue ${n} log${n > 1 ? 's' : ''}` : 'Issue'; } }
+function isaCount() { const n = document.querySelectorAll('[data-isapick]:checked').length, go = $('#isa-go'), rv = num($('#isa-rev')?.value); if (go) { go.disabled = !n; go.textContent = n ? `Issue ${n} log${n > 1 ? 's' : ''}${rv == null ? '' : ' as Rev ' + Math.max(0, Math.round(rv))}` : 'Issue'; } }
 function doIssueAll() {
   const ids = [...document.querySelectorAll('[data-isapick]:checked')].map(c => c.dataset.isapick); if (!ids.length || S.readOnly) return;
-  const date = $('#isa-date').value || today(), by = $('#isa-by').value.trim(), note = $('#isa-note').value.trim(); let n = 0;
-  for (const id of ids) { const b = S.bh.get(id); if (!b || b.status === 'issued') continue; const rev = b.rev ?? 0;
+  const rv = num($('#isa-rev').value), setRev = rv == null ? null : Math.max(0, Math.round(rv)), date = $('#isa-date').value || today(), by = $('#isa-by').value.trim(), note = $('#isa-note').value.trim(); let n = 0;
+  for (const id of ids) { const b = S.bh.get(id); if (!b || b.status === 'issued') continue; const rev = setRev ?? b.rev ?? 0;
     b.rev = rev; b.issued = { rev, date, by, note }; b.status = 'issued'; logChange(b, `Issued Rev ${rev}${note ? ' — ' + note : ''}`); store.save(b); n++; }
   closeOverlay(); S.formStale = true; render(); toast(`Issued ${n} log${n === 1 ? '' : 's'}.`);
 }
