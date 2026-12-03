@@ -9925,20 +9925,39 @@ function pageSVG(b, pi, pn, sheet = logSheet(b, pi)) {   // sheet: [no, of]
   o.push(fitT(X1 - 8, tb + 22, `BOREHOLE ${b.name}`, 220 - 16, { s: 14 / Math.max(1, f), w: 700, c: 'var(--accent-2)', a: 'end' }));
   const wid = wellId(b); if (wid) o.push(fitT(X1 - 8, tb + 42, `WELL ${wid}`, 220 - 16, { s: 11 / Math.max(1, f), w: 700, c: 'var(--water)', a: 'end' }));
   o.push(T(X1 - 8, tb + (wid ? 64 : 50), `${S.co.projLabel || 'Project No.'}: ${b.projNo || '—'}`, { s: 9, a: 'end' }), T(X1 - 8, tb + (wid ? 82 : 68), `Sheet ${sheet[0]} of ${sheet[1]}`, { s: 9, a: 'end' }));
-  // information band
-  // the details band: each item wraps onto two lines rather than being cut off
-  const cw = (W - 2 * M) / 3;
-  const infos = [[`Contractor / rig: ${[b.contractor, b.rig].filter(Boolean).join(' / ') || '—'}`, `Coordinates: ${b.easting != null ? `${b.easting} E, ${b.northing} N` : '—'}${b.crs ? ' (' + b.crs + ')' : ''}`],
-    [`Method: ${[b.method, b.diameter != null ? `${diaD(b.diameter)} ${DIA()} dia.` : ''].filter(Boolean).join(', ') || '—'}`, `Ground elev.: ${b.elevation != null ? `${fx(b.elevation)} ${U} ${b.datum || ''}` : '—'}`],
-    [`Date: ${[b.date, b.dateEnd].filter(Boolean).join(' to ') || '—'}`, `Logged / reviewed: ${[b.logger, b.reviewer].filter(Boolean).join(' / ') || '—'}`]];
-  // each column's items one under the other, wrapped to the column's measured width. Long text first takes more lines, then a
-  // slightly smaller size; only if a column still cannot fit does the band grow (up to 84 px), so nothing is cut off
-  const ibFit = pair => { for (const sz of [8, 7.5, 7, 6.5]) { const lh = sz * F * 1.16, its = pair.map(t => remarkLines(t, cw - 10, `${(sz * F).toFixed(2)}px Arial,Helvetica,sans-serif`, 99)), h = its.reduce((a, ls) => a + ls.length, 0) * lh + 3 * (its.length - 1) + 8; if (h <= 58 || sz === 6.5) return { sz, lh, its, h }; } };
-  const ibCols = infos.map(ibFit), ib = tb + tbH, ibH = Math.min(84, Math.max(58, ...ibCols.map(c => c.h)));
-  o.push(`<rect x="${M}" y="${ib}" width="${W - 2 * M}" height="${ibH}" style="fill:var(--panel-2);stroke:var(--ink)" stroke-width=".8"/>`);
-  ibCols.forEach(({ sz, lh, its }, i) => { if (i) o.push(line(M + cw * i, ib, M + cw * i, ib + ibH, 'var(--line)'));
-    let left = Math.floor((ibH - 8 - 3 * (its.length - 1)) / lh + 1e-6), yy = ib + 4 + lh * .82;
-    its.forEach(ls => { const k = Math.max(1, Math.min(ls.length, left)); ls.slice(0, k).forEach((l, j) => { o.push(T(M + cw * i + 5, yy, j === k - 1 && k < ls.length ? l.replace(/.?$/, '…') : l, { s: sz })); yy += lh; }); left -= k; yy += 3; }); });
+  // details band: three columns of labelled items (bold label, value after it, a wrapped value indented under it). The column
+  // widths follow what is in them and the text is the largest of 8 / 7.5 / 7 that fits the 58 px band; if even 7 cannot, the band
+  // grows (to 100 px at most) rather than going smaller, so the details are never under the notes' size and never cut off
+  const IW = W - 2 * M, val = v => v == null || v === '' ? '—' : String(v);
+  const infos = [
+    [['Contractor', b.contractor], b.rig && ['Rig', b.rig]],
+    [['Method', b.method], b.diameter != null && ['Hole dia.', `${diaD(b.diameter)} ${DIA()}`], ['Date', [b.date, b.dateEnd].filter(Boolean).join(' to ')]],
+    [['Coordinates', b.easting != null ? `${b.easting} E, ${b.northing} N${b.crs ? ' (' + b.crs + ')' : ''}` : ''], ['Ground elev.', b.elevation != null ? `${fx(b.elevation)} ${U} ${b.datum || ''}`.trim() : '']],   // logged and reviewed by are in the sign-off row
+  ].map(c => c.filter(Boolean).map(([h, v]) => [h, val(v)]));
+  const ibFont = (sz, w = '') => `${w} ${(sz * F).toFixed(2)}px Arial,Helvetica,sans-serif`.trim(), IND = 8;
+  // one item's lines: the first after its label, the rest indented; a word wider than a line goes on a line of its own
+  const ibItem = ([h, v], w, sz) => { const fR = ibFont(sz), lw = textW(h + ': ', ibFont(sz, 700)), out = []; let cur = '', room = w - lw;
+    for (const wd of v.split(/\s+/).filter(Boolean)) { const nx = cur ? cur + ' ' + wd : wd; if (!cur || textW(nx, fR) <= room) cur = nx; else { out.push(cur); cur = wd; room = w - IND; } }
+    out.push(cur); return out; };
+  const ibCol = (items, w, sz) => { const lh = sz * F * 1.16, its = items.map(it => ibItem(it, w - 10, sz)); return { its, lh, h: its.reduce((n, l) => n + l.length, 0) * lh + 2 * (its.length - 1) + 9 }; };
+  let ibBest = null;
+  for (const sz of [8, 7.5, 7]) {
+    for (let p = .26; p <= .461; p += .02) for (let q = .26; q <= .461; q += .02) { const r = 1 - p - q; if (r < .24) continue;
+      const ws = [p, q, r].map(x => x * IW), cs = infos.map((c, i) => ibCol(c, ws[i], sz)), h = Math.max(...cs.map(c => c.h));
+      const score = Math.max(58, h) + (Math.abs(p - 1 / 3) + Math.abs(q - 1 / 3) + Math.abs(r - 1 / 3)) * 4;   // fit first, then evenest columns
+      if (!ibBest || score < ibBest.score || ibBest.sz !== sz && h <= 58 && ibBest.h > 58) ibBest = { sz, ws, cs, h, score }; }
+    if (ibBest.h <= 58) break;
+    if (sz !== 7) ibBest = null;
+  }
+  const ib = tb + tbH, ibH = Math.min(100, Math.max(58, Math.ceil(ibBest.h)));
+  o.push(`<rect x="${M}" y="${ib}" width="${IW}" height="${ibH}" style="fill:var(--panel-2);stroke:var(--ink)" stroke-width=".8"/>`);
+  { let cx = M; ibBest.cs.forEach(({ its, lh }, i) => { if (i) o.push(line(cx, ib, cx, ib + ibH, 'var(--line)'));
+      const sz = ibBest.sz, fs = +(sz * F).toFixed(2), x0 = cx + 5; let yy = ib + 4.5 + lh * .82, left = Math.floor((ibH - 9 - 2 * (its.length - 1)) / lh + 1e-6);
+      its.forEach((ls, k) => { const n = Math.max(1, Math.min(ls.length, left)), h = infos[i][k][0];
+        ls.slice(0, n).forEach((l, j) => { const t = j === n - 1 && n < ls.length ? l.replace(/.?$/, '…') : l;
+          o.push(j ? T(x0 + IND, yy, t, { s: sz }) : `<text x="${x0}" y="${yy}" style="font:${fs}px Arial,Helvetica,sans-serif;fill:var(--ink)"><tspan style="font-weight:700">${esc(h)}:</tspan> ${esc(t)}</text>`); yy += lh; });
+        left -= n; yy += 2; });
+      cx += ibBest.ws[i]; }); }
   // columns
   const cols = []; let x = M;
   const add = (k, w, h1, h2 = '') => { cols.push({ k, x, w, h1, h2 }); x += w; };
