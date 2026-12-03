@@ -8554,7 +8554,9 @@ async function pagesPdf(pages) {
   const sized = pages.map(p => { const m = /width="([\d.]+)" height="([\d.]+)"/.exec(p.svg), W = p.W || +m?.[1] || 816, H = p.H || +m?.[2] || 1056;
     const svg = standaloneSVG(p.svg).replace(/^<svg([^>]*)>/, (s, a) => /viewBox=/.test(a) ? s : `<svg${a} viewBox="0 0 ${W} ${H}">`); return { svg, W, H }; });
   if (window.desktop?.svgPdf) {
-    const r = await window.desktop.svgPdf({ pages: sized.map(p => ({ svg: vectorPatterns(p.svg), w: +(p.W / 96).toFixed(4), h: +(p.H / 96).toFixed(4) })) });
+    // every page is printed in one document: each page's ids get their own prefix, or a later page's patterns and clips resolve to the first page's
+    const own = (s, i) => s.replace(/\bid="([^"]+)"/g, `id="p${i}-$1"`).replace(/url\(\s*(['"]?)#([^)'"]+)\1\s*\)/g, `url(#p${i}-$2)`).replace(/(\bhref|xlink:href)="#([^"]+)"/g, `$1="#p${i}-$2"`);
+    const r = await window.desktop.svgPdf({ pages: sized.map((p, i) => ({ svg: own(vectorPatterns(p.svg), i), w: +(p.W / 96).toFixed(4), h: +(p.H / 96).toFixed(4) })) });
     if (r?.ok && r.data) return new Uint8Array(r.data);
     console.warn('Vector PDF failed, using pictures instead:', r?.error);
   }
