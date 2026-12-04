@@ -62,6 +62,16 @@
 .tm-who small{display:block;color:var(--muted,#667)}
 .tm-invite{background:var(--panel-2,#f6f7f9);border:1px solid var(--line,#e2e2e2);border-radius:8px;padding:12px;margin:0 0 12px}
 .tm-invite textarea{width:100%;font:13px/1.45 ui-monospace,Menlo,monospace}
+.rev-dot{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#c2410c;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
+#acct-btn{position:relative}
+.rev-n{margin-left:6px;font-size:12px;padding:1px 7px;border-radius:999px;background:#c2410c;color:#fff}
+.out-rev{margin:6px 0 0;padding:6px 8px;border-radius:6px;font-size:12.5px;line-height:1.4}.out-rev .btn.link{padding:0;font-size:12.5px}
+.out-rev.ok{background:#e7f5ec;color:#1d5b34}.out-rev.ch{background:#fdecea;color:#8a1f12}.out-rev.wt{background:#eef3f8;color:#24486a}
+.role-tag.rv-approved{background:#e7f5ec;color:#1d5b34;border-color:#b8dfc6}.role-tag.rv-changes{background:#fdecea;color:#8a1f12;border-color:#f1c0b9}.role-tag.rv-waiting{background:#fff4dc;color:#6b4a00;border-color:#ecd59b}
+.rv-note{margin:8px 0;padding:8px 12px;border-left:3px solid var(--line,#ccc);background:var(--panel-2,#f6f7f9);white-space:pre-wrap}
+.rv-pages{display:grid;gap:14px;max-height:min(46vh,560px);overflow:auto;padding:10px;background:#e9ebee;border-radius:8px}
+.rv-pages figure{margin:0}.rv-pages img{width:100%;height:auto;display:block;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15)}.rv-pages figcaption{font-size:12px;color:var(--muted,#667);margin-top:4px}
+.rv-c{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line,#eee)}.rv-c:first-child{border-top:0}
 .pres-faces{display:inline-flex}.pres-faces .acct-av{border:2px solid var(--panel,#fff);margin-left:-7px}.pres-faces .acct-av:first-child{margin-left:0}
 .pres-more{background:#8a96a0!important}
 .pres-on{display:inline-flex;margin-left:6px;vertical-align:middle}.pres-on .acct-av{margin-left:-5px;border:1.5px solid var(--panel,#fff)}.pres-on .acct-av:first-child{margin-left:0}
@@ -208,7 +218,7 @@
         try { await fs.waitForPendingWrites(); const s = await mine.get({ source: 'server' }); if (s.exists && s.data().role === me.role) return; } catch { return; }   // a refused change of our own is settled first
         location.reload();
       }, () => location.reload());
-      setTimeout(() => { showAccount(); presence(); if (a.joinedNow) toast(`Welcome to ${team.name}. You joined as ${ROLES[me.role]}.`); }, 0);
+      setTimeout(() => { showAccount(); presence(); notices(); reviews(); if (a.joinedNow) toast(`Welcome to ${team.name}. You joined as ${ROLES[me.role]}.`); }, 0);
       return { db: fs, me, user: { can: p => p === 'data.write' ? ['admin', 'logger'].includes(me.role) : true } };
     }
   }
@@ -225,6 +235,7 @@
     let m = document.getElementById('acct-menu'); if (m) { m.remove(); return; }
     m = document.createElement('div'); m.id = 'acct-menu'; m.setAttribute('role', 'menu');
     m.innerHTML = `<div class="am-head"><span class="acct-av lg" aria-hidden="true">${h(initials(me.name))}</span><div><b>${h(me.name)}</b><span>${h(me.email)}</span><div style="margin-top:4px"><span class="role-tag">${me.owner ? 'Owner' : ROLES[me.role]}</span> <span>${h(team?.name || '')}</span></div></div></div>
+      <button role="menuitem" data-am="reviews">Reviews${waitingForMe().length ? ` <span class="rev-n">${waitingForMe().length} waiting</span>` : ''}</button>
       <button role="menuitem" data-am="team">${me.role === 'admin' ? 'Manage team…' : 'Team members…'}</button>
       ${['admin', 'logger'].includes(me.role) ? '<button role="menuitem" data-am="copy">Copy this computer’s boreholes to the team…</button>' : ''}
       <button role="menuitem" data-am="reset">Change password…</button><hr>
@@ -239,6 +250,7 @@
     m.addEventListener('click', async e => {
       const k = e.target.closest('[data-am]')?.dataset.am; if (!k) return; close();
       if (k === 'team') manage();
+      if (k === 'reviews') reviewsList();
       if (k === 'copy') copyLocal();
       if (k === 'reset') { try { await auth.sendPasswordResetEmail(me.email); toast(cfg().emulator ? 'Local test server: the reset link is in the test server’s log, not emailed.' : `We sent a link to ${me.email} to change your password.`); } catch (err) { toast(errText(err)); } }
       if (k === 'out') { await auth.signOut(); location.reload(); }
@@ -320,6 +332,127 @@
     el.querySelector('button').onclick = () => { dismissed = key; el.remove(); };
   }
 
+  /* a short note when a teammate changes a borehole, and saved outputs re-check whether they're out of date.
+     The same query as the app's own listener, which the Firebase SDK shares, so it costs no extra reads. */
+  function notices() {
+    let first = true; const seen = new Map();
+    fs.collection('boreholes').onSnapshot(snap => {
+      if (first) { first = false; return; }
+      const msgs = [];
+      for (const ch of snap.docChanges()) {
+        if (ch.type === 'removed' || ch.doc.metadata.hasPendingWrites) continue;
+        const d = ch.doc.data(), by = d.updatedBy; if (!by || by === me.name) continue;
+        if (Date.now() - (seen.get(ch.doc.id) || 0) < 60000) continue; seen.set(ch.doc.id, Date.now());
+        msgs.push(`${by} ${ch.type === 'added' ? 'added' : 'updated'} ${d.name || 'a borehole'}`);
+      }
+      if (msgs.length) toast(msgs[0] + (msgs.length > 1 ? ` and ${msgs.length - 1} more.` : '.'));
+      try { if (S.tab === 'compose') fillOutputs(); } catch { /* not on the outputs page */ }
+    }, () => {});
+  }
+
+
+  /* ---------- outputs sent for review ----------
+     reviews/{id}: who sent it to whom, the note, the output's name and what it was made from; its pages as pictures in
+     reviews/{id}/pages (one record each, so a long log set fits), and the thread in reviews/{id}/comments. The output itself
+     stays on the sender's computer; the decision comes back to its card. */
+  const REV_STATUS = { waiting: 'Waiting for review', approved: 'Approved', changes: 'Changes asked for' };
+  let revMine = [], revSent = [];
+  const fmtWhen = iso => iso ? new Date(iso).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  function reviews() {
+    let firstSent = true;
+    fs.collection('reviews').where('to.uid', '==', me.uid).onSnapshot(sn => { revMine = sn.docs.map(d => ({ id: d.id, ...d.data() })).filter(r => r.ready); badge(); }, () => {});
+    fs.collection('reviews').where('from.uid', '==', me.uid).onSnapshot(sn => {
+      if (!firstSent) for (const ch of sn.docChanges()) { const r = ch.doc.data(); if (ch.type === 'modified' && r.status !== 'waiting' && r.decidedBy) toast(`${r.decidedBy.name} ${r.status === 'approved' ? 'approved' : 'asked for changes to'} ${r.name}.`); }
+      firstSent = false; revSent = sn.docs.map(d => ({ id: d.id, ...d.data() })); try { if (S.tab === 'compose') fillOutputs(); } catch {}
+    }, () => {});
+  }
+  const waitingForMe = () => revMine.filter(r => r.status === 'waiting');
+  function badge() {
+    const b = document.getElementById('acct-btn'); if (!b) return; let d = b.querySelector('.rev-dot'); const n = waitingForMe().length;
+    if (!n) { d?.remove(); return; } if (!d) { d = document.createElement('span'); d.className = 'rev-dot'; b.append(d); }
+    d.textContent = n; b.title = `${me.name} · ${n} output${n === 1 ? '' : 's'} waiting for your review`;
+  }
+  /* an output's frozen pages as pictures: sharp enough to check a log or a map, small enough for one record each */
+  async function pagePic(q) {
+    if (!q.svg) return null;
+    const url = URL.createObjectURL(new Blob([q.svg], { type: 'image/svg+xml' }));
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('page could not be drawn')); i.src = url; });
+      const W = 1800, k = W / (img.naturalWidth || q.W || W), c = document.createElement('canvas'); c.width = W; c.height = Math.round((img.naturalHeight || q.H || W * 1.29) * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      for (const qual of [.85, .75, .6, .45]) { const d = c.toDataURL('image/jpeg', qual); if (d.length < 950000) return d; }
+      return null;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function sendForReview(r) {
+    if (!['admin', 'logger'].includes(me.role)) { toast('Viewers can’t send outputs for review.'); return; }
+    const people = (await fs.collection('members').get()).docs.map(d => ({ uid: d.id, ...d.data() })).filter(m => m.uid !== me.uid).sort((a, b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0) || a.name.localeCompare(b.name));
+    if (!people.length) { toast('Invite someone to the team first: there’s no one else to review it.'); return; }
+    const pics = r.pages.filter(q => q.svg).length, skipped = r.pages.length - pics;
+    dialog('Send for review', `<p style="margin-top:0"><b>${h(r.name)}</b> · ${r.pages.length} page${r.pages.length === 1 ? '' : 's'}</p>
+      <div class="fields"><div class="fld"><label for="rv-to">Reviewer</label><select id="rv-to">${people.map(m => `<option value="${h(m.uid)}">${h(m.name)} (${ROLES[m.role]})</option>`).join('')}</select></div>
+      <div class="fld wide"><label for="rv-note">Note for the reviewer</label><textarea id="rv-note" rows="3" placeholder="e.g. Section A–A′ for the Phase II report. BH-4 water level is from the second round."></textarea></div></div>
+      <p class="note">The reviewer sees the pages as pictures; your output stays on this computer.${skipped ? ` ${skipped} imported PDF page${skipped === 1 ? '' : 's'} can’t be shown and are left out.` : ''}</p><p class="note" id="rv-prog" role="status"></p>`,
+      `<button class="btn" data-act="close">Cancel</button><button class="btn primary" id="rv-go">Send</button>`);
+    document.getElementById('rv-go').onclick = async ev => {
+      const btn = ev.target, prog = document.getElementById('rv-prog'), to = people.find(m => m.uid === document.getElementById('rv-to').value), note = document.getElementById('rv-note').value.trim();
+      btn.disabled = true; let ref = null;
+      try {
+        const basis = r.basis?.bh ? r.basis : outBasis();
+        ref = await fs.collection('reviews').add({ name: r.name, project: curProj() || '', outputId: r.id, from: { uid: me.uid, name: me.name }, to: { uid: to.uid, name: to.name }, note, status: 'waiting', ready: false, sentAt: new Date().toISOString(), basis, pageCount: pics });
+        let i = 0; for (const q of r.pages) { if (!q.svg) continue; prog.textContent = `Preparing page ${i + 1} of ${pics}…`; const img = await pagePic(q); await ref.collection('pages').doc(String(i).padStart(3, '0')).set({ n: i, img: img || null }); i++; }
+        await ref.update({ ready: true }); closeOverlay(); toast(`Sent ${r.name} to ${to.name} for review.`);
+      } catch (e) { btn.disabled = false; prog.textContent = 'Couldn’t send it: ' + errText(e); if (ref) ref.delete().catch(() => {}); }
+    };
+  }
+  /* the newest review of an output this person sent, for its card */
+  function outReview(outId) {
+    const r = revSent.filter(x => x.outputId === outId && x.ready).sort((a, b) => (b.sentAt || '').localeCompare(a.sentAt || ''))[0]; if (!r) return '';
+    const cls = r.status === 'approved' ? 'ok' : r.status === 'changes' ? 'ch' : 'wt';
+    const who = r.status === 'waiting' ? `sent to ${r.to.name}, ${fmtWhen(r.sentAt)}` : `${r.decidedBy?.name}, ${fmtWhen(r.decidedAt)}`;
+    return `<p class="out-rev ${cls}"><b>${REV_STATUS[r.status]}</b> · ${h(who)}${r.decision ? `: “${h(r.decision)}”` : ''} <button class="btn link" data-team-review="${h(r.id)}">Open</button></p>`;
+  }
+  document.addEventListener('click', e => { const id = e.target.closest?.('[data-team-review]')?.dataset.teamReview; if (id) openReview(id); });
+  function reviewsList(tab = 'mine') {
+    const rows = (tab === 'mine' ? revMine : revSent.filter(r => r.ready)).sort((a, b) => (a.status === 'waiting' ? -1 : 0) - (b.status === 'waiting' ? -1 : 0) || (b.sentAt || '').localeCompare(a.sentAt || ''));
+    dialog('Reviews', `<div class="tm-tabs" role="tablist"><button role="tab" data-rvtab="mine" aria-selected="${tab === 'mine'}">For me${waitingForMe().length ? ` (${waitingForMe().length})` : ''}</button><button role="tab" data-rvtab="sent" aria-selected="${tab === 'sent'}">Sent by me</button></div>
+      ${rows.length ? `<table class="tm-table"><tbody>${rows.map(r => `<tr><td><b>${h(r.name)}</b><small style="display:block" class="note">${tab === 'mine' ? 'From ' + h(r.from.name) : 'To ' + h(r.to.name)} · ${h(fmtWhen(r.sentAt))}${r.project ? ' · ' + h(r.project) : ''}</small></td>
+        <td style="text-align:right"><span class="role-tag rv-${r.status}">${REV_STATUS[r.status]}</span></td><td style="text-align:right;width:1%"><button class="btn${tab === 'mine' && r.status === 'waiting' ? ' primary' : ''}" data-team-review="${h(r.id)}">Open</button></td></tr>`).join('')}</tbody></table>`
+        : `<p class="note">${tab === 'mine' ? 'Nothing has been sent to you for review.' : 'You haven’t sent anything for review. Send an output from its card on the Outputs page.'}</p>`}`,
+      `<button class="btn primary" data-act="close">Done</button>`);
+    document.querySelectorAll('[data-rvtab]').forEach(b => b.onclick = () => reviewsList(b.dataset.rvtab));
+  }
+  async function openReview(id) {
+    const ref = fs.doc('reviews/' + id); let r = await ref.get(); if (!r.exists) { toast('That review is no longer there.'); return; } r = { id, ...r.data() };
+    const pages = (await ref.collection('pages').orderBy('n').get()).docs.map(d => d.data());
+    const changed = Object.entries(r.basis?.bh || {}).filter(([bid, at]) => S.bh.has(bid) && (S.bh.get(bid).updated || '') !== at).map(([bid]) => S.bh.get(bid));
+    const mayDecide = r.status === 'waiting' && (r.to.uid === me.uid || me.role === 'admin');
+    dialog(h(r.name), `<div class="rv">
+      <p style="margin-top:0">From <b>${h(r.from.name)}</b> to <b>${h(r.to.name)}</b> · ${h(fmtWhen(r.sentAt))}${r.project ? ' · ' + h(r.project) : ''} · <span class="role-tag rv-${r.status}">${REV_STATUS[r.status]}</span></p>
+      ${r.note ? `<blockquote class="rv-note">${h(r.note)}</blockquote>` : ''}
+      ${r.status !== 'waiting' ? `<p class="out-rev ${r.status === 'approved' ? 'ok' : 'ch'}"><b>${REV_STATUS[r.status]}</b> by ${h(r.decidedBy.name)}, ${h(fmtWhen(r.decidedAt))}${r.decision ? `: “${h(r.decision)}”` : ''}</p>` : ''}
+      ${changed.length ? `<p class="out-stale"><b>The logs changed after this was sent:</b> ${changed.slice(0, 4).map(b => h(b.name) + (b.updatedBy ? ' (' + h(b.updatedBy) + ')' : '')).join(', ')}${changed.length > 4 ? ` and ${changed.length - 4} more` : ''}. These pages may not match the logs now.</p>` : ''}
+      <div class="rv-pages">${pages.map((p, i) => p.img ? `<figure><img src="${p.img}" alt="Page ${i + 1} of ${h(r.name)}"><figcaption>Page ${i + 1} of ${pages.length}</figcaption></figure>` : `<p class="note">Page ${i + 1} was too large to show.</p>`).join('') || '<p class="note">No pages.</p>'}</div>
+      <h4 style="margin:16px 0 6px">Comments</h4><div id="rv-thread"><p class="note">Loading…</p></div>
+      <div class="fld" style="margin-top:8px"><label for="rv-c">${mayDecide ? 'Comment, or what needs changing' : 'Add a comment'}</label><textarea id="rv-c" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="rv-say">Comment</button></div></div>`,
+      `${mayDecide ? '<button class="btn" id="rv-back">Send back with changes</button><button class="btn primary" id="rv-ok">Approve</button>' : ''}${r.from.uid === me.uid || me.role === 'admin' ? '<button class="btn link" id="rv-del" style="margin-right:auto">Delete review</button>' : ''}<button class="btn" data-act="close">Close</button>`);
+    const dlg = document.querySelector('#overlay .dialog'); if (dlg) dlg.style.width = 'min(980px, 100%)';
+    const thread = document.getElementById('rv-thread');
+    const stop = ref.collection('comments').orderBy('at').onSnapshot(sn => { if (!document.body.contains(thread)) { stop(); return; }
+      thread.innerHTML = sn.docs.map(d => d.data()).map(c => `<div class="rv-c"><span class="acct-av sm" style="background:${hue(c.uid)}" aria-hidden="true">${h(initials(c.name))}</span><div><b>${h(c.name)}</b> <span class="note">${h(fmtWhen(c.at))}</span><div>${h(c.text)}</div></div></div>`).join('') || '<p class="note">No comments yet.</p>'; }, () => {});
+    const say = async text => ref.collection('comments').add({ uid: me.uid, name: me.name, at: new Date().toISOString(), text });
+    document.getElementById('rv-say').onclick = async () => { const t = document.getElementById('rv-c'); if (!t.value.trim()) return; try { await say(t.value.trim()); t.value = ''; } catch (e) { toast(errText(e)); } };
+    const decide = async status => { const t = document.getElementById('rv-c'), text = t.value.trim();
+      if (status === 'changes' && !text) { t.focus(); toast('Say what needs changing.'); return; }
+      try { await ref.update({ status, decidedAt: new Date().toISOString(), decidedBy: { uid: me.uid, name: me.name }, decision: text });
+        if (text) await say(text).catch(() => {}); closeOverlay(); toast(status === 'approved' ? `Approved ${r.name}.` : `Sent ${r.name} back to ${r.from.name}.`); } catch (e) { toast(errText(e)); } };
+    document.getElementById('rv-ok')?.addEventListener('click', () => decide('approved'));
+    document.getElementById('rv-back')?.addEventListener('click', () => decide('changes'));
+    document.getElementById('rv-del')?.addEventListener('click', async () => { if (!confirm(`Delete the review of ${r.name}? Its pages and comments go too.`)) return;
+      try { const b = fs.batch(); for (const d of (await ref.collection('pages').get()).docs) b.delete(d.ref); for (const d of (await ref.collection('comments').get()).docs) b.delete(d.ref); await b.commit(); await ref.delete(); closeOverlay(); toast('Review deleted.'); } catch (e) { toast(errText(e)); } });
+  }
+
   /* ---------- Manage team: members and invitations ---------- */
   function manage(tab = 'members') {
     const admin = me.role === 'admin', c = cfg();
@@ -388,7 +521,7 @@
     let local = []; try { local = JSON.parse(await dataGet('bhlog.local') || '[]'); } catch {}
     if (!local.length) { toast('There are no boreholes saved on this computer.'); return; }
     if (!confirm(`Copy ${local.length} borehole${local.length === 1 ? '' : 's'} saved on this computer to ${team.name}? Any with the same ID already in the team are replaced.`)) return;
-    try { for (let i = 0; i < local.length; i += 400) { const b = fs.batch(); for (const x of local.slice(i, i + 400)) { const { id, ...body } = JSON.parse(JSON.stringify(x)); b.set(fs.doc('boreholes/' + id), body); } await b.commit(); }
+    try { for (let i = 0; i < local.length; i += 400) { const b = fs.batch(); for (const x of local.slice(i, i + 400)) { const { id, ...body } = toDb(x); b.set(fs.doc('boreholes/' + id), body); } await b.commit(); }
       toast(`Copied ${local.length} borehole${local.length === 1 ? '' : 's'} to the team.`); }
     catch (err) { toast('Couldn’t copy: ' + errText(err)); }
   }
@@ -411,5 +544,5 @@
     };
   }
 
-  window.bhTeam = { on: () => !!cfg(), connect, open, me: () => me };
+  window.bhTeam = { on: () => !!cfg(), connect, open, me: () => me, canSend: () => !!me && ['admin', 'logger'].includes(me.role), sendForReview, outReview, openReview, reviewsList };
 })();

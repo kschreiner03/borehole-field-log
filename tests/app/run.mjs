@@ -17,7 +17,7 @@ async function withPage(fn, opts = {}) {
   const win = new BrowserWindow({ show: false, width: 1440, height: 920, webPreferences: { session: ses, ...(opts.mf6 ? { preload: resolve('tests/app/preload-mf6.cjs') } : {}) } });
   const load = async () => {
     await win.loadFile(PAGE); await wait(1500);
-    await run(`window.__errs = []; addEventListener('error', e => __errs.push(e.message)); addEventListener('unhandledrejection', e => __errs.push(String(e.reason?.stack || e.reason))); window.confirm = () => true; 1`);
+    await run(`window.__errs = []; addEventListener('error', e => __errs.push(e.message)); addEventListener('unhandledrejection', e => __errs.push(String(e.reason?.stack || e.reason))); window.confirm = () => true; S.co.pages = { gwm: true, v3d: true }; renderList(sortedList()); 1`);   // the checks cover the optional pages too
   };
   const run = js => win.webContents.executeJavaScript(js);
   try { await load(); return await fn(run, load); }
@@ -4194,6 +4194,52 @@ app.whenReady().then(async () => {
         zoomAt(200, 200, 1.6); await w(250); want(S.mv && S.mv.sc > 0, 'zooming works with no boreholes'); document.querySelector('#plan').dispatchEvent(new Event('x')); await w(50);
         const sent = []; const keep = saveTo; saveTo = async (p, name, ext, data) => sent.push(data); await saveProject(false, ''); saveTo = keep;
         want(sent[0]?.site?.soil?.points?.length === 2 && sent[0].boreholes.length === 0, 'a soil-only project saves: ' + JSON.stringify(sent[0]?.site || null).slice(0, 80));
+      } catch (e) { F.push('THREW ' + String(e.stack).slice(0, 300)); }
+      return F;
+    })()`);
+    expect(!r.length, r.join(' || '));
+  });
+  await check('optional pages: the groundwater model and 3D view are off until switched on under Add-ons', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)), F = [], want = (ok, msg) => { if (!ok) F.push(msg); };
+      try {
+        S.co.pages = {}; loadXsExample(); await w(300); goTab('site'); await w(300);
+        const rail = () => [...document.querySelectorAll('#prail [data-tab]')].map(b => b.dataset.tab);
+        want(!rail().includes('gwm') && !rail().includes('v3d'), 'off: neither page on the rail: ' + rail());
+        want(rail().includes('xsec') && rail().includes('compose'), 'the other pages stay: ' + rail());
+        goTab('v3d'); await w(100); want(S.tab === 'site', 'off: the 3D page does not open');
+        want(!document.querySelector('.lyr-list [data-lyr="gwm"], .lyr-list input[value="gwm"]') && !/Groundwater model \(MODFLOW 6\)/.test(document.querySelector('.lyr-list')?.textContent || ''), 'off: no model layer in the map list');
+        S.tab = 'gwm'; render(); want(S.tab === 'home', 'a page switched off while open falls back to the overview');
+        goTab('addons'); await w(400); S.ad.cat = 'tools'; adDraw(); await w(100);
+        const sw = document.querySelector('[data-adpage="v3d"]'); want(sw && sw.getAttribute('aria-checked') === 'false', 'Add-ons has a 3D view switch, off');
+        sw?.click(); await w(200);
+        want(S.co.pages.v3d === true && rail().includes('v3d') && !rail().includes('gwm'), 'switching 3D on puts it on the rail: ' + rail());
+        goTab('v3d'); await w(300); want(S.tab === 'v3d', 'then it opens');
+        goTab('addons'); await w(300); S.ad.cat = 'tools'; adDraw(); document.querySelector('[data-adpage="gwm"]')?.click(); await w(200);
+        want(S.co.pages.gwm === true && rail().includes('gwm'), 'switching the model on puts it on the rail');
+      } catch (e) { F.push('THREW ' + String(e.stack).slice(0, 300)); }
+      return F;
+    })()`);
+    expect(!r.length, r.join(' || '));
+  });
+  await check('outputs: a saved output says when its boreholes changed, and updates to the latest data', async run => {
+    const r = await run(`(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms)), F = [], want = (ok, msg) => { if (!ok) F.push(msg); };
+      try {
+        loadXsExample(); await w(300); goTab('compose'); await w(600);
+        const rec = await saveOutput('Section check', true); want(rec && rec.basis && Object.keys(rec.basis.bh).length === projList().length, 'the output records the boreholes it was made from');
+        want(!outStale(rec), 'just saved: not out of date');
+        const b = projList()[1]; b.history = [...(b.history || []), { at: new Date().toISOString(), by: 'Blair', what: 'Soil layers' }]; b.contractor = 'Changed'; store.save(b); await w(50);
+        const st = outStale(rec); want(st && st.text.includes(b.name) && st.text.includes('Blair'), 'after a change it names the borehole and who: ' + st?.text);
+        S.cout = true; rerenderCompose(); await w(400); await fillOutputs(); await w(100);
+        const card = [...document.querySelectorAll('.out-card')].find(c => c.textContent.includes('Section check'));
+        want(card && /Out of date/.test(card.textContent) && card.querySelector('[data-outact="refresh"]'), 'the card shows it, with an update button');
+        card?.querySelector('[data-outact="refresh"]').click();
+        for (let i = 0; i < 60 && (await outputsOf()).find(x => x.id === rec.id)?.basis?.at === rec.basis.at; i++) await w(200);
+        const n = (await outputsOf()).find(x => x.id === rec.id);
+        want(n && !outStale(n) && n.pages.length === rec.pages.length && n.updatedAt, 'updated: no longer out of date, same pages');
+        await fillOutputs(); await w(100); want(![...document.querySelectorAll('.out-card')].some(c => c.textContent.includes('Section check') && /Out of date/.test(c.textContent)), 'the flag goes');
+        const old = { ...n }; delete old.basis; want(!outStale(old), 'an output from before (no record) is never flagged');
       } catch (e) { F.push('THREW ' + String(e.stack).slice(0, 300)); }
       return F;
     })()`);

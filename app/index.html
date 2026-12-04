@@ -423,6 +423,8 @@ body.drawer-open .main { padding-right: min(420px, 100vw); }
 .cmp.outputs { display: block; } .cmp.outputs .cmp-main { width: 100%; }
 .out-editing { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); } .out-editing .sp { flex: 1; }
 .out-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; } .out-bar .sp { flex: 1; } .out-card.sel { outline: 2px solid var(--accent); } .out-pick { font-size: 12px; }
+.out-stale { margin: 6px 0 0; padding: 6px 8px; border-radius: 6px; background: #fff4dc; color: #6b4a00; font-size: 12.5px; line-height: 1.4; }
+.out-stale .btn.link { padding: 0; font-size: 12.5px; }
 .out-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; padding: 6px 0; } .out-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--panel); display: grid; gap: 8px; }
 .out-th { display: block; width: 100%; aspect-ratio: 8.5 / 11; border: 1px solid var(--line); background: #fff; padding: 0; cursor: pointer; overflow: hidden; } .out-th img { width: 100%; height: 100%; object-fit: contain; } .out-meta { display: grid; gap: 2px; }
 .out-view { display: grid; gap: 14px; max-height: 70vh; overflow: auto; margin-top: 10px; } .out-view img { width: 100%; border: 1px solid var(--line); background: #fff; } .out-view figure { margin: 0; } .empty-out { padding: 30px; text-align: center; }
@@ -2519,6 +2521,13 @@ document.addEventListener('change', e => {
 });
 
 /* ---------- persistence ---------- */
+/* Firestore refuses an empty field name, and the project with no name is keyed '' (in the site data, outputs…): in team mode
+   such a key is stored as EMPTY_KEY and read back as ''. Everything else is stored as it is. */
+const EMPTY_KEY = '\u2205';
+const dbKeys = (v, enc) => Array.isArray(v) ? v.map(x => dbKeys(x, enc)) : v && typeof v === 'object' && v.constructor === Object
+  ? Object.fromEntries(Object.entries(v).map(([k, x]) => [enc ? (k === '' ? EMPTY_KEY : k) : (k === EMPTY_KEY ? '' : k), dbKeys(x, enc)])) : v;
+const toDb = v => { const j = JSON.parse(JSON.stringify(v)); return S.team ? dbKeys(j, true) : j; };
+const fromDb = v => S.team ? dbKeys(structuredClone(v), false) : structuredClone(v);
 const store = {
   timers: {}, chain: {}, localTimer: null,
   async init() {
@@ -2540,14 +2549,14 @@ const store = {
     S.mode = 'db'; S.db = db;
     try { if (user && (await user.can('data.write')) === false) S.readOnly = true; } catch {}
     setSync();
-    db.doc('settings/site').onSnapshot(d => { if (d.exists) { S.site = structuredClone(d.data()); if (S.tab === 'site') renderView(true); } }, () => {});
-    db.doc('settings/company').onSnapshot(d => { if (d.exists && !this.timers.__co) { S.co = { ...S.co, ...structuredClone(d.data()) }; renderBrand(); if (S.tab === 'log') renderView(true); } }, () => {});
+    db.doc('settings/site').onSnapshot(d => { if (d.exists) { S.site = fromDb(d.data()); if (S.tab === 'site') renderView(true); } }, () => {});
+    db.doc('settings/company').onSnapshot(d => { if (d.exists && !this.timers.__co) { S.co = { ...S.co, ...fromDb(d.data()) }; renderBrand(); if (S.tab === 'log') renderView(true); } }, () => {});
     db.collection('boreholes').onSnapshot(snap => {
       for (const ch of snap.docChanges()) {
         const id = ch.doc.id;
         if (ch.type === 'removed') { if (!this.timers[id]) { S.bh.delete(id); hist.snap.delete(id); } continue; }
         if (ch.doc.metadata.hasPendingWrites || this.timers[id]) continue;
-        S.bh.set(id, normalize({ ...structuredClone(ch.doc.data()), id })); hist.snap.set(id, histNow(id));
+        S.bh.set(id, normalize({ ...fromDb(ch.doc.data()), id })); hist.snap.set(id, histNow(id));
         if (id === S.sel) S.formStale = true;
       }
       S.loaded = true;
@@ -2573,12 +2582,12 @@ const store = {
     renderBrand();
     if (S.mode !== 'db') { if (!S.loadFail) syncSave('bhlog.company'); return; }
     clearTimeout(this.timers.__co);
-    this.timers.__co = setTimeout(async () => { try { await S.db.doc('settings/company').set(JSON.parse(JSON.stringify(S.co))); } catch (e) { writeError(e); } delete this.timers.__co; }, 400);
+    this.timers.__co = setTimeout(async () => { try { await S.db.doc('settings/company').set(toDb(S.co)); } catch (e) { writeError(e); } delete this.timers.__co; }, 400);
   },
   save(b) {
     if (S.readOnly) return;
     if (b.planned) plBhSaved(b);
-    b.updated = new Date().toISOString(); S.dataGen = (S.dataGen || 0) + 1;
+    b.updated = new Date().toISOString(); if (S.team) b.updatedBy = S.me; S.dataGen = (S.dataGen || 0) + 1;   // in team mode, who made the latest change
     histRecord(b.id); autosaveSoon(projKey(b)); if (b.id === S.sel) { requestAnimationFrame(() => markIssues(b)); if (S.tab === 'edit') wsSoon(); }
     if (S.mode !== 'db') { clearTimeout(this.localTimer); this.localTimer = setTimeout(() => this.saveLocal(), 300); setSync(); return; }
     setSync('saving');
@@ -2592,7 +2601,7 @@ const store = {
     }, 600);
   },
   async write(id, body, retry = true) {
-    try { await S.db.doc('boreholes/' + id).set(body); }
+    try { await S.db.doc('boreholes/' + id).set(toDb(body)); }
     catch (e) {
       if (e?.code === 'unavailable' && retry) { await new Promise(r => setTimeout(r, 500 + Math.random() * 800)); return this.write(id, body, false); }
       writeError(e);
@@ -2686,6 +2695,7 @@ function renderBrand() {
 
 /* ---------- render: shell ---------- */
 function render() {
+  if (!pageOn(S.tab)) S.tab = 'home';   // a page switched off (here or by the team) while it was open
   const list = sortedList();
   if (!S.sel || !S.bh.has(S.sel)) { const pp = S.proj != null && projNames().includes(S.proj) ? S.proj : null; S.sel = (pp != null ? list.filter(b => (b.project || '') === pp) : list)[0]?.id || null; S.layer = 0; S.formStale = true; }
   updateRibbon();
@@ -2821,6 +2831,11 @@ const bhGlyph = well => `<svg class="bhg" viewBox="0 0 16 16" aria-hidden="true"
 /* the sidebar is the project as a tree: project pages, and each borehole with its own pages nested under it when chosen */
 /* the left side: a rail of project pages, then the project's boreholes as a list with a filter, status chips and a sort */
 const RAIL_PAGES = [['home', 'Overview'], ['plan', 'Plan'], ['edit', 'Borehole'], ['site', 'Map'], ['table', 'Tables'], ['gw', 'Water'], ['contam', 'Lab'], ['soil', 'Soil'], ['xsec', 'Section'], ['gwm', 'Model'], ['v3d', '3D'], ['compose', 'Outputs'], ['addons', 'Add-ons']];
+/* pages a company turns on under Add-ons, off until then: the groundwater model and the 3D view. A company setting, so in
+   team mode the whole team sees the same pages. Off hides the page, its map layer, report template and tutorial; nothing is deleted. */
+const OPT_PAGES = { gwm: ['Groundwater model (MODFLOW 6)', 'Builds and calibrates a MODFLOW 6 groundwater model from the logs, with transport, the model layer on the map and report pages.', 265],
+  v3d: ['3D view', 'The boreholes, wells, plume and ground surface in 3D, with exports for other 3D software.', 200] };
+const pageOn = k => !OPT_PAGES[k] || !!S.co.pages?.[k];
 const BH_ICON = '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 9h8M8 14h8"/>';
 S.bl = { q: '', st: lsGet('bhlog.blSt') || 'all', sort: lsGet('bhlog.blSort') || 'name' };
 const blMeta = b => { const w = latestWater(b), v = vapourMax(b, null, null); return { d: depthOf(b), w: w ? w.depth : null, v: v ? v.cvc : null }; };
@@ -2830,7 +2845,7 @@ function renderList(list) {
   foot.hidden = !ex || S.readOnly;
   foot.innerHTML = ex ? `${ex} example borehole${ex > 1 ? 's' : ''} · <button class="btn link" data-act="clear-examples">Remove examples</button>` : '';
   const tab = S.tab === 'reports' ? 'compose' : S.tab, onBh = BH_TABS.includes(tab), b0 = cur();
-  $('#prail').innerHTML = RAIL_PAGES.map(([k, t]) => {
+  $('#prail').innerHTML = RAIL_PAGES.filter(([k]) => pageOn(k)).map(([k, t]) => {
     const on = k === 'edit' ? onBh : tab === k, off = k === 'edit' && !b0;
     return `<button type="button" data-tab="${k}" aria-current="${on ? 'page' : 'false'}" ${off ? 'disabled' : ''} title="${esc(k === 'edit' ? (b0 ? `${b0.name}: log and data` : 'Select a borehole first') : NAV_LABEL[k])}">${svgI(k === 'edit' ? BH_ICON : NAV_ICON[k])}<span>${t}</span></button>`;
   }).join('');
@@ -3056,7 +3071,7 @@ function mapBaseHTML() {
 }
 function mapLayersHTML() {
   const site = siteOf(), F = gwFlow();
-  return '<ul class="lyr-list">' + LAYER_DEFS.map(([k, label, sw]) => {
+  return '<ul class="lyr-list">' + LAYER_DEFS.filter(([k]) => k !== 'gwm' || pageOn('gwm')).map(([k, label, sw]) => {
     const na = k === 'img' ? !site?.img : k === 'ortho' ? !imageryOf().length : k === 'feat' ? !featsOf().length : k === 'contours' ? gwHeads(mapList()).wells.length < 3 : k === 'flow' ? !!F.error : k === 'gwm' ? !S.gwm?.run?.ok : k === 'sec' ? sectionList().filter(b => b.easting != null).length < 2 : false;
     return `<li><label class="lyr${na ? ' na' : ''}" title="${na ? 'Nothing to draw yet' : 'Show on the site plan and location plan'}"><input type="checkbox" data-lyr="${k}" ${lyrOn(k) ? 'checked' : ''}><svg class="sw" viewBox="0 0 16 16" aria-hidden="true">${sw}</svg><span>${esc(label)}</span>${na ? '<small class="note">none yet</small>' : ''}</label></li>`;
   }).join('') + '</ul>';
@@ -3529,7 +3544,7 @@ function openActMenu(anchor, items) {
   document.body.append(m);
 }
 /* Find anything: pages, boreholes and every tool, in one search box */
-function goTab(k) { if (k !== 'site') S.planEd = false; S.tab = k; queueMicrotask(adDock); lsSet('bhlog.tab', k); S.formStale = true; S.drawer = null; renderDrawer(); render(); }
+function goTab(k) { if (!pageOn(k)) { toast(`The ${NAV_LABEL[k]} page is switched off. Turn it on under Add-ons.`); return; } if (k !== 'site') S.planEd = false; S.tab = k; queueMicrotask(adDock); lsSet('bhlog.tab', k); S.formStale = true; S.drawer = null; renderDrawer(); render(); }
 function findItems() {
   const items = [], b = cur(), seen = new Set(), seenT = new Set(), home = {};
   for (const k of ['home', 'plan', 'site', 'table', 'gw', 'contam', 'soil', 'compose']) items.push({ t: NAV_LABEL[k], where: 'Project page', kind: 'Page', run: () => goTab(k) });
@@ -14247,6 +14262,9 @@ function adDock() {
 const adOk = t => '<span class="ad-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>' + t + '</span>';
 function adCards() {
   const st = S.ad.st, out = [], desk = !!window.desktop?.gis?.packs, card = o => out.push(o);
+  for (const [k, [name, desc, h]] of Object.entries(OPT_PAGES)) { const on = pageOn(k);
+    card({ cat: 'tools', sec: 'Pages', id: 'pg:' + k, name, by: 'Built in · for everyone in the company', desc, icon: NAV_ICON[k], h, on,
+      foot: '<div class="ad-f">' + (on ? adOk('On the side rail') : '<span class="meta">Off</span>') + '<span class="sp"></span><button type="button" class="ad-sw" role="switch" aria-checked="' + on + '" data-adpage="' + k + '" aria-label="Show the ' + esc(name) + ' page"' + (S.readOnly ? ' disabled' : '') + '></button></div>' }); }
   for (const [k, E] of Object.entries(ENG)) {
     const on = !!st?.[k], pg = S.ad.pg?.pack === k ? S.ad.pg : null, need = E.needs && !st?.[E.needs], paused = st?.paused === k, err = S.ad.err[k];
     const foot = pg ? '<div class="ad-p" data-adp="' + k + '"><div class="ad-bar' + (pg.stage === 'prepare' ? ' wait' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="' + esc(E.name) + '" style="--p:' + (pg.p || 0) + '"><i></i></div><div class="ad-pl"><span class="ad-a"></span><span class="sp"></span><span class="ad-b"></span></div><div class="ad-steps">' + AD_STEP.map(x => '<span>' + x[1] + '</span>').join('') + '</div><div class="ad-btns"><button type="button" class="btn" data-adstop="pause">Pause</button><button type="button" class="btn link" data-adstop="cancel">Cancel</button></div></div>'
@@ -14331,6 +14349,7 @@ async function adFile(file) {
 document.addEventListener('click', e => {
   const q = x => e.target.closest?.(x); let t;
   if ((t = q('[data-adcat]'))) { S.ad.cat = t.dataset.adcat; adDraw(); adDock(); return; }
+  if ((t = q('[data-adpage]'))) { if (S.readOnly) return; const k = t.dataset.adpage, on = !pageOn(k); S.co.pages = { ...(S.co.pages || {}), [k]: on }; store.saveCompany(); adDraw(); renderList(sortedList()); toast(`${OPT_PAGES[k][0]} ${on ? 'is on the side rail' : 'is switched off'}${S.team ? ' for the whole team' : ''}.`); return; }
   if ((t = q('[data-adsw="canada"]')) && !S.packs.canada && !S.packs.canadaOk) { dialog('Canadian open data', '<div class="ad-dlg mws-dlg"><p style="margin:0">When you run one of these tools, the corners of the area are sent to Natural Resources Canada’s servers (datacube.services.geo.ca, and its storage on Amazon in Canada), so they can tell roughly where your site is. Boreholes, results and names are never sent, and nothing is sent until you press Run.</p><p class="note">Data under the Open Government Licence – Canada. Reports that use it should say: “Contains information licensed under the Open Government Licence – Canada.”</p></div>', '<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-adcan="1">Turn on</button>'); return; }
   if (q('[data-adcan]')) { S.packs.canada = S.packs.canadaOk = true; lsSet('bhlog.packs', JSON.stringify(S.packs)); closeOverlay(); adDraw(); return; }
   if ((t = q('[data-adsw]'))) { const k = t.dataset.adsw; S.packs[k] = !S.packs[k]; lsSet('bhlog.packs', JSON.stringify(S.packs)); t.setAttribute('aria-checked', String(!!S.packs[k])); const c = t.closest('.ad-c'), m = t.parentElement.querySelector('.meta'); if (k !== 'wbt') { c?.classList.toggle('on', !!S.packs[k]); if (m) m.textContent = S.packs[k] ? 'In the Toolbox' : 'No download'; } return; }
@@ -16913,11 +16932,32 @@ function outputLayout(r) {
   } });
   return L;
 }
+/* what an output was made from: each borehole of the project as it stood (its last-changed time). An output whose boreholes
+   have changed since, been added or been removed is out of date; Update to the latest data makes its pages again from its
+   own layout. Outputs saved before this have no record and are never flagged. */
+const outBasis = () => ({ at: new Date().toISOString(), bh: Object.fromEntries(projList().map(b => [b.id, b.updated || ''])) });
+function outStale(r) {
+  if (!r.basis?.bh) return null;
+  const now = projList(), was = r.basis.bh, out = [];
+  for (const b of now) if (!(b.id in was)) out.push({ b, what: 'added' }); else if ((b.updated || '') !== was[b.id]) out.push({ b, what: 'changed' });
+  const gone = Object.keys(was).filter(id => !now.some(b => b.id === id)).length;
+  if (!out.length && !gone) return null;
+  out.sort((a, c) => (c.b.updated || '').localeCompare(a.b.updated || ''));
+  const f = out[0], last = f && (f.b.updatedBy ? { by: f.b.updatedBy } : [...(f.b.history || [])].reverse().find(h => h.by)), when = f?.b.updated ? new Date(f.b.updated) : null;
+  const lead = f ? `${f.b.name || 'A borehole'} ${f.what}${last?.by ? ' by ' + last.by : ''}${when ? ', ' + when.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) + ' ' + when.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }) : ''}` : `${gone} borehole${gone === 1 ? '' : 's'} removed`;
+  const more = out.length - 1 + (f ? gone : 0);
+  return { n: out.length + gone, text: lead + (more > 0 ? ` (+${more} more)` : '') };
+}
+async function refreshOutput(r) {
+  const L = outputLayout(r), pages = await freezePages(L); if (!pages) { toast('There are no pages to make.'); return null; }
+  const rec = { ...r, pages, marks: L.pages.map(pageLabel), layout: structuredClone(L), basis: outBasis(), updatedAt: new Date().toISOString(), by: S.me || r.by || '' };
+  await photoStore.put(rec); autosaveSoon(curProj()); return rec;
+}
 /* the output being edited, updated in place with the pages as they are now (its name and first-saved date stay) */
 async function updateOutput() {
   const E = S.outEdit; if (!E) return null; const r = (await outputsOf()).find(x => x.id === E.id); if (!r) { toast('That output is no longer there; save these pages as a new output.'); return null; }
   const L = repLayout(), pages = await freezePages(L); if (!pages) { toast('There are no pages to save.'); return null; }
-  const rec = { ...r, pages, marks: L.pages.map(pageLabel), layout: structuredClone(L), updatedAt: new Date().toISOString(), by: S.me || r.by || '' };
+  const rec = { ...r, pages, marks: L.pages.map(pageLabel), layout: structuredClone(L), basis: outBasis(), updatedAt: new Date().toISOString(), by: S.me || r.by || '' };
   await photoStore.put(rec); autosaveSoon(curProj()); return rec;
 }
 /* stop editing an output: the pages that were in the editor before come back */
@@ -16926,7 +16966,7 @@ async function saveOutput(name, fig = false) {
   const all = repLayout(), p = curProj(), L = fig ? { ...all, pages: [curPage()].filter(Boolean) } : all;
   const pages = await freezePages(L); if (!pages) { toast('There are no pages to save.'); return null; }
   if (fig && !S.readOnly) saveLayout(all);   // the page's sections now keep their own section
-  const rec = { id: uid('out'), bhId: OUT_KEY(p), kind: 'output', fig: fig || undefined, name: name || 'Output', takenAt: new Date().toISOString(), by: S.me || '', pages, marks: L.pages.map(pageLabel), layout: structuredClone(L) };
+  const rec = { id: uid('out'), bhId: OUT_KEY(p), kind: 'output', fig: fig || undefined, name: name || 'Output', takenAt: new Date().toISOString(), by: S.me || '', pages, marks: L.pages.map(pageLabel), layout: structuredClone(L), basis: outBasis() };
   await photoStore.put(rec); autosaveSoon(p); return rec;
 }
 const outputsOf = async () => { try { return (await photoStore.all(OUT_KEY(curProj()))).filter(r => r.kind === 'output').sort((a, c) => S.outSort === 'new' ? (c.updatedAt || c.takenAt || '').localeCompare(a.updatedAt || a.takenAt || '') : (a.name || '').localeCompare(c.name || '', undefined, { numeric: true }) || (c.takenAt || '').localeCompare(a.takenAt || '')); } catch { return []; } };
@@ -16937,8 +16977,8 @@ async function fillOutputs() {
   const bar = $('#out-bar'); if (bar) bar.innerHTML = list.length ? `<label class="check"><input type="checkbox" id="out-selall" ${S.outSel.size && S.outSel.size === list.length ? 'checked' : ''}> Select all</label><span class="note">${S.outSel.size ? S.outSel.size + ' selected' : list.length + ' output' + (list.length === 1 ? '' : 's')}</span><span class="sp"></span><label class="note" for="out-sort">Sort</label><select id="out-sort" style="width:auto"><option value="name" ${S.outSort !== 'new' ? 'selected' : ''}>By name</option><option value="new" ${S.outSort === 'new' ? 'selected' : ''}>Newest first</option></select><button class="btn" data-act="out-export-sel" ${S.outSel.size ? '' : 'disabled'}>Export selected (PDF)</button><button class="btn primary" data-act="out-export-all">Export all (PDF)</button>` : '';
   el.innerHTML = list.length ? list.map(r => { const first = r.pages.find(q => q.svg), when = new Date(r.takenAt);
     return `<div class="out-card${S.outSel.has(r.id) ? ' sel' : ''}"><label class="check out-pick"><input type="checkbox" data-outsel="${r.id}" ${S.outSel.has(r.id) ? 'checked' : ''}> ${r.fig || r.pages.length === 1 ? 'Figure' : 'Set of ' + r.pages.length + ' pages'}</label><button class="out-th" data-outact="open" data-out="${r.id}" title="Open">${first ? `<img src="${svgUrl(first.svg)}" alt="">` : '<span class="note">Imported pages</span>'}</button>
-      <div class="out-meta"><b>${esc(r.name)}</b><span class="note">${r.pages.length} page${r.pages.length === 1 ? '' : 's'} · saved ${when.toLocaleDateString('en-CA')} ${when.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}${r.updatedAt ? ' · updated ' + new Date(r.updatedAt).toLocaleDateString('en-CA') + ' ' + new Date(r.updatedAt).toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' }) : ''}${r.by ? ' by ' + esc(r.by) : ''}${S.outEdit?.id === r.id ? ' · <b>open in the editor</b>' : ''}</span></div>
-      <div class="cmp-row"><button class="btn primary" data-outact="pdf" data-out="${r.id}">PDF</button><button class="btn" data-outact="open" data-out="${r.id}">Open</button><button class="btn" data-outact="open-edit" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''} title="Open its pages in the editor; Update output saves the changes to this output">Edit</button><button class="btn" data-outact="dup" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''} title="Make a copy of this output">Duplicate</button><button class="btn" data-outact="rename" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''}>Rename</button><button class="btn" data-outact="edit" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''} title="Put a copy of its pages in the editor, replacing the pages there, to save as a new output">Edit a copy</button><button class="btn danger-text" data-outact="del" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''}>Delete</button></div></div>`; }).join('')
+      <div class="out-meta"><b>${esc(r.name)}</b><span class="note">${r.pages.length} page${r.pages.length === 1 ? '' : 's'} · saved ${when.toLocaleDateString('en-CA')} ${when.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}${r.updatedAt ? ' · updated ' + new Date(r.updatedAt).toLocaleDateString('en-CA') + ' ' + new Date(r.updatedAt).toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' }) : ''}${r.by ? ' by ' + esc(r.by) : ''}${S.outEdit?.id === r.id ? ' · <b>open in the editor</b>' : ''}</span>${(window.bhTeam?.outReview?.(r.id) || '')}${(st => st ? `<p class="out-stale" role="status"><b>Out of date:</b> ${esc(st.text)}. <button class="btn link" data-outact="refresh" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''}>Update to the latest data</button></p>` : '')(outStale(r))}</div>
+      <div class="cmp-row"><button class="btn primary" data-outact="pdf" data-out="${r.id}">PDF</button><button class="btn" data-outact="open" data-out="${r.id}">Open</button><button class="btn" data-outact="open-edit" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''} title="Open its pages in the editor; Update output saves the changes to this output">Edit</button><button class="btn" data-outact="dup" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''} title="Make a copy of this output">Duplicate</button>${window.bhTeam?.canSend?.() ? `<button class="btn" data-outact="review" data-out="${r.id}" title="Send this output to someone on your team to check and approve">Send for review</button>` : ''}<button class="btn" data-outact="rename" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''}>Rename</button><button class="btn" data-outact="edit" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''} title="Put a copy of its pages in the editor, replacing the pages there, to save as a new output">Edit a copy</button><button class="btn danger-text" data-outact="del" data-out="${r.id}" ${S.readOnly ? 'disabled' : ''}>Delete</button></div></div>`; }).join('')
     : '<div class="empty-out"><p><b>No outputs yet.</b></p><p class="note">Make a figure under Edit page (a cross-section, a site plan…), then <b>Save figure to All outputs</b> to keep it exactly as it is; make the next figure the same way. Saved outputs do not change when the map or data change.</p></div>';
 }
 /* an output's PDF: its frozen pages printed as vector, its imported pages copied in as they are, with bookmarks */
@@ -16973,6 +17013,9 @@ async function outputAct(act, id) {
     // the pages being edited now are kept, and come back when editing the output is closed
     const keep = S.outEdit ? S.outEdit.keep : structuredClone(repLayout());
     saveLayout(outputLayout(r)); S.outEdit = { id: r.id, name: r.name, keep }; S.cout = false; S.csort = false; S.cpage = 0; S.csel = null; S.cmulti = new Set(); rerenderCompose(); toast(`Editing ${r.name}. Update output saves your changes to it.`); return; }
+  if (act === 'review') { window.bhTeam?.sendForReview(r); return; }
+  if (act === 'refresh') { const b = document.querySelector(`[data-outact="refresh"][data-out="${CSS.escape(id)}"]`); if (b) b.disabled = true; toast(`Updating ${r.name} to the latest data…`);
+    try { const n = await refreshOutput(r); if (n) toast(`${r.name} now shows the latest data.`); } catch (err) { console.error(err); toast('The output could not be updated.'); } fillOutputs(); return; }
   if (act === 'dup') { const n = { ...structuredClone(r), id: uid('out'), name: r.name + ' (copy)', takenAt: new Date().toISOString(), by: S.me || r.by || '' }; delete n.updatedAt; await photoStore.put(n); autosaveSoon(curProj()); fillOutputs(); toast(`Made ${n.name}.`); return; }
 }
 async function buildReport() {
@@ -16993,7 +17036,7 @@ CTL.compose = () => { const pg = curPage(), tpls = S.co.reportTpls || [], free =
       <label class="cmp-zoom"><span class="note">Margin</span><input id="cmp-margin" type="number" min="5" max="40" step="1" value="${Math.round(pgDims(pg).M / MMPX)}" style="width:64px"><span class="note">mm</span></label>
 </div>` }] : []),
   { id: 'cmp-tpls', title: 'Templates', icon: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9h18M9 9v11"/>', html: `        <p class="note" style="margin:0">Start from a layout, or save this one to reuse on any project.</p>
-    <select id="cmp-tpl"><option value="">Choose a template…</option><optgroup label="Ready-made">${Object.entries(REPORT_PRESETS).map(([k, [t]]) => `<option value="p:${k}">${esc(t)}</option>`).join('')}</optgroup>${tpls.length ? `<optgroup label="Your company">${tpls.map(t => `<option value="t:${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>` : ''}</select>
+    <select id="cmp-tpl"><option value="">Choose a template…</option><optgroup label="Ready-made">${Object.entries(REPORT_PRESETS).filter(([k]) => pageOn(k)).map(([k, [t]]) => `<option value="p:${k}">${esc(t)}</option>`).join('')}</optgroup>${tpls.length ? `<optgroup label="Your company">${tpls.map(t => `<option value="t:${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>` : ''}</select>
     <div class="cmp-row"><button class="btn" data-act="cmp-tpl-apply">Use template</button><button class="btn" data-act="cmp-tpl-save" ${S.readOnly ? 'disabled' : ''}>Save as template…</button>${tpls.length ? `<button class="btn" data-act="cmp-tpl-del">Delete…</button>` : ''}</div>
 ` },
   { id: 'cmp-outs', title: 'Other outputs', icon: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', html: `        <div class="cmp-outs">${[['pdf-all', 'All borehole logs (PDF)'], ['export', 'Excel report'], ['export-data', 'Data tables (Excel)'], ['ags', 'AGS 4 (gINT, HoleBASE)'], ['gis', 'GIS / CSV locations']].map(([a, t]) => `<button class="btn link" data-act="${a}">${t}</button>`).join('')}</div>
@@ -18067,7 +18110,7 @@ function setSite(st, p = curProj(), stamp = true) {
   if (st) projects[p] = stamp ? { ...st, edited: new Date().toISOString() } : st; else { delete projects[p]; delete projects['*']; }
   S.site = { projects }; saveSite(); autosaveSoon(p);
 }
-function saveSite() { histRecord('site'); if (S.mode === 'db') S.db.doc('settings/site').set(JSON.parse(JSON.stringify(S.site || {}))).catch(writeError); else if (!S.loadFail) syncSave('bhlog.site'); }
+function saveSite() { histRecord('site'); if (S.mode === 'db') S.db.doc('settings/site').set(toDb(S.site || {})).catch(writeError); else if (!S.loadFail) syncSave('bhlog.site'); }
 function openSiteImg() {
   const st = siteOf() || {};
   dialog('Site plan image', `
@@ -19048,7 +19091,7 @@ document.addEventListener('click', e => {
     case 'gw-report': if (!S.readOnly) { const L = repLayout(); L.pages.push(...gwReportPages()); saveLayout(L); toast('Model pages added to the report: summary, calibration, cross-section, plan and limits.'); } break;
     case 'v3d-png': v3dPng(); break;
     case 'v3d-vtk': saveFile(`site-3d-paraview-${(projKey(cur()) || 'project').replace(/[^\w-]+/g, '-').slice(0, 40)}.zip`, zipFiles(Object.entries(gwVtkFiles()).map(([name, data]) => ({ name, data })))); break;
-    case 'tut-gwm': tutStart('gwm'); break;
+    case 'tut-gwm': if (pageOn('gwm')) tutStart('gwm'); else toast('The Groundwater model page is switched off. Turn it on under Add-ons.'); break;
     case 'tut-next': tutGo(1); break;
     case 'tut-back': tutGo(-1); break;
     case 'tut-close': tutClose(); break;

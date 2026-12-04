@@ -53,6 +53,33 @@ service cloud.firestore {
       allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
     }
 
+    // outputs sent for review: the sender makes it (its pages, then marks it ready); the reviewer picked, or an admin, decides it,
+    // signed with their own account and their name on the team; members comment as themselves
+    function reviewDoc(id) { return get(/databases/$(database)/documents/reviews/$(id)).data; }
+    match /reviews/{id} {
+      allow read: if isMember();
+      allow create: if canEdit() && request.resource.data.from.uid == request.auth.uid && request.resource.data.status == 'waiting'
+        && request.resource.data.ready == false && exists(memberPath(request.resource.data.to.uid)) && request.resource.data.to.uid != request.auth.uid;
+      allow update: if isMember() && (
+        (request.auth.uid == resource.data.from.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ready']))
+        || ((request.auth.uid == resource.data.to.uid || isAdmin()) && resource.data.status == 'waiting' && resource.data.ready == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt', 'decidedBy', 'decision'])
+          && request.resource.data.status in ['approved', 'changes']
+          && request.resource.data.decidedBy.uid == request.auth.uid && request.resource.data.decidedBy.name == get(memberPath(request.auth.uid)).data.name));
+      allow delete: if isMember() && (request.auth.uid == resource.data.from.uid || isAdmin());
+      match /pages/{n} {
+        allow read: if isMember();
+        allow create: if isMember() && reviewDoc(id).from.uid == request.auth.uid && reviewDoc(id).ready == false;
+        allow delete: if isMember() && (reviewDoc(id).from.uid == request.auth.uid || isAdmin());
+      }
+      match /comments/{c} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid', 'name', 'at', 'text'])
+          && request.resource.data.name == get(memberPath(request.auth.uid)).data.name && request.resource.data.text is string && request.resource.data.text.size() < 4000;
+        allow delete: if isMember() && (resource.data.uid == request.auth.uid || isAdmin() || reviewDoc(id).from.uid == request.auth.uid);
+      }
+    }
+
     match /boreholes/{id} { allow read: if isMember(); allow write: if canEdit(); }
     match /settings/{id} { allow read: if isMember(); allow write: if canEdit(); }
 
