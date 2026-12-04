@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
 <script src="lib/soilstats.js"></script>
 <script src="lib/soilsurvey.js"></script>
+<script src="lib/team.js"></script>
 <script>if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
 <style>
 /* Layout: desktop engineering tool — app bar + toolbar, borehole list on the left, borehole workspace (Log / Edit / Groundwater) on the right. Light theme only. */
@@ -1737,6 +1738,7 @@ body.field .bl-row { padding: 10px 12px; font-size: 15px; } body.field .prail bu
     <button type="button" class="find-btn tb-find" data-act="find" title="Find a borehole, page or tool (Ctrl+K)"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><span>Find anything…</span><kbd>Ctrl K</kbd></button>
     <button class="tb" data-act="tut" title="Step-by-step tutorial: the one for this page, or choose one"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5l9-3.5 9 3.5-9 3.5z"/><path d="M7 8.5v5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-5M21 6.5v6"/></svg><span class="lbl">Tutorial</span></button>
     <button class="tb" data-act="prefs" aria-label="Settings" title="Units, symbols, page depth, log columns, company and logo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lbl">Settings</span></button>
+    <button type="button" class="tb" id="acct-btn" hidden></button>
   </div>
   <div class="rtabs" role="tablist" aria-label="Tool categories" id="rtabs"></div>
   <div class="ribbon" role="toolbar" aria-label="Tools">
@@ -2524,6 +2526,10 @@ const store = {
     if (window.claude?.use) {
       try { [db, user, dl] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('downloads')]); } catch {}
     }
+    if (!db && window.bhTeam?.on()) {   // team mode (Tools › Team…): sign in, then the team's shared database
+      const t = await bhTeam.connect();
+      if (t) { db = t.db; user = t.user; S.team = t.me; S.me = t.me.name; }
+    }
     S.dl = dl;
     if (!db) {
       S.mode = 'local'; await this.loadLocal();
@@ -2657,13 +2663,13 @@ async function autosaveNow() { clearTimeout(autoT); const ps = [...autoDirty]; a
 window.flushSaves = async () => { try { await window.gisFlush?.(); } catch { /* best effort */ } if (store.localTimer) store.saveLocal(); if (autoDirty.size) await autosaveNow(); await Promise.all(dataStore.pending.values()); return S.storeFail && S.mode === 'local' && !S.fh.size ? 'unsaved' : 'saved'; };
 addEventListener('pagehide', () => { if (store.localTimer) store.saveLocal(); });
 function writeError(e) {
-  if (e?.code === 'invalid_argument') { S.readOnly = true; toast('You can view these logs but not change them.'); render(); }
+  if (e?.code === 'invalid_argument' || e?.code === 'permission-denied') { S.readOnly = true; toast('You can view these logs but not change them.'); render(); }
   else if (e?.code === 'quota_exceeded') toast('Storage is full. Delete unused boreholes, then try again.');
   else toast('A change could not be saved. Check your connection and edit again.');
 }
 function setSync(state) {
   const el = $('#sync');
-  el.textContent = state === 'saving' ? 'Saving…' : S.readOnly ? 'View only' : S.mode === 'local' ? 'Saved on this computer' : 'All changes saved';
+  el.textContent = state === 'saving' ? 'Saving…' : S.readOnly ? 'View only' : S.mode === 'local' ? 'Saved on this computer' : S.team ? 'Saved to the team' : 'All changes saved';
   const h = S.fh?.get(curProj());
   if (h && state !== 'saving') { el.textContent = projDirty() ? `${h.name} · saving…` : `Saved to ${h.name}`; el.title = `Changes save to ${h.name} automatically.`; } else el.title = '';
   const fail = S.storeFail && S.mode === 'local' && !h;
@@ -8289,7 +8295,7 @@ function openSettings() {
       <div class="fld wide"><label for="co-name">Company name</label><input id="co-name" type="text" value="${esc(S.co.name)}" placeholder="e.g. XTES"></div>
       <div class="fld"><label for="co-proj">Label for project number</label><input id="co-proj" type="text" value="${esc(S.co.projLabel)}" placeholder="e.g. XTES #"></div>
       <div class="fld"><label for="co-addr">Address / phone (report footer)</label><input id="co-addr" type="text" value="${esc(S.co.address || '')}"></div>
-      <div class="fld"><label for="co-me">Your name or initials</label><input id="co-me" type="text" value="${esc(S.me)}" placeholder="Recorded in the change history"></div>
+      <div class="fld"><label for="co-me">Your name or initials</label><input id="co-me" type="text" value="${esc(S.me)}" placeholder="Recorded in the change history" ${S.team ? 'readonly title="From your team account"' : ''}></div>
       <div class="fld"><label for="co-symbols">Soil symbol standard</label><select id="co-symbols">${Object.entries(SYMBOL_SETS).map(([k, v]) => `<option value="${k}" ${symbolSet() === v ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
       <div class="fld"><label for="co-style">Log graphics</label><select id="co-style"><option value="colour" ${S.co.logStyle !== 'bw' ? 'selected' : ''}>Colour patterns</option><option value="bw" ${S.co.logStyle === 'bw' ? 'selected' : ''}>Black &amp; white patterns</option></select></div>
       <div class="fld wide"><label for="co-notes">Standard notes (printed on every log and the key sheet)</label><textarea id="co-notes" rows="3" placeholder="e.g. Refer to the accompanying report for interpretation.">${esc(S.co.notes || '')}</textarea></div>
@@ -8321,7 +8327,7 @@ function shrinkImage(file) {
   });
 }
 function saveSettings() {
-  S.me = $('#co-me').value.trim(); lsSet('bhlog.me', S.me);
+  if (!S.team) { S.me = $('#co-me').value.trim(); lsSet('bhlog.me', S.me); }
   S.co.symbols = $('#co-symbols').value; S.co.logStyle = $('#co-style').value; S.co.notes = $('#co-notes').value.trim(); S.co.disclaimer = $('#co-disc').value.trim();
   S.co.name = $('#co-name').value.trim(); S.co.projLabel = $('#co-proj').value.trim() || 'Project No.'; S.co.address = $('#co-addr').value.trim();
   if (S._logo !== undefined) S.co.logo = S._logo; delete S._logo;
@@ -9102,7 +9108,7 @@ function readGsd() {
     .filter(r => r.size > 0 && r.passing != null).sort((a, c) => c.size - a.size);
 }
 
-/* ---------- photos (artifact database when hosted, IndexedDB on this computer) ---------- */
+/* ---------- photos (artifact database when hosted, IndexedDB on this computer; in team mode they stay on this computer too) ---------- */
 const photoStore = {
   idb: null,
   async open() {
@@ -9110,17 +9116,17 @@ const photoStore = {
     return this.idb = await new Promise((res, rej) => { setTimeout(() => rej(new Error('Photo storage is not available in this browser.')), 4000); const r = indexedDB.open('bhlog', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   },
   async all(bhId) {
-    if (S.mode === 'db') { let q = S.db.collection('photos'); if (bhId) q = q.where('bhId', '==', bhId); const snap = await q.get(); return snap.docs.map(d => ({ ...d.data(), id: d.id })); }
+    if (S.mode === 'db' && !S.team) { let q = S.db.collection('photos'); if (bhId) q = q.where('bhId', '==', bhId); const snap = await q.get(); return snap.docs.map(d => ({ ...d.data(), id: d.id })); }
     const d = await this.open();
     return new Promise(res => { const out = []; const req = d.transaction('photos').objectStore('photos').openCursor(); req.onsuccess = e => { const c = e.target.result; if (c) { if (!bhId || c.value.bhId === bhId) out.push(c.value); c.continue(); } else res(out); }; req.onerror = () => res(out); });
   },
   async put(p) {
-    if (S.mode === 'db') { const { id, ...body } = p; await S.db.doc('photos/' + id).set(body); return; }
+    if (S.mode === 'db' && !S.team) { const { id, ...body } = p; await S.db.doc('photos/' + id).set(body); return; }
     const d = await this.open();
     await new Promise((res, rej) => { const tx = d.transaction('photos', 'readwrite'); tx.objectStore('photos').put(p); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
   },
   async remove(id) {
-    if (S.mode === 'db') { await S.db.doc('photos/' + id).delete(); return; }
+    if (S.mode === 'db' && !S.team) { await S.db.doc('photos/' + id).delete(); return; }
     const d = await this.open();
     await new Promise(res => { const tx = d.transaction('photos', 'readwrite'); tx.objectStore('photos').delete(id); tx.oncomplete = res; tx.onerror = res; });
   },
@@ -19023,6 +19029,7 @@ document.addEventListener('click', e => {
     case 'file-menu': openFileMenu(); break;
     case 'show-all': S.offMap.clear(); saveVis(); break;
     case 'settings': openSettings(); break;
+    case 'team': bhTeam.open(); break;
     case 'log-cols': openColumns(); break;
     case 'cols-reset': document.querySelectorAll('[data-col]').forEach(x => { x.value = 'auto'; }); break;
     case 'cols-save': if (S.readOnly) { closeOverlay(); break; } S.co.cols = Object.fromEntries([...document.querySelectorAll('[data-col]')].map(x => [x.dataset.col, x.value])); store.saveCompany(); closeOverlay(); S.formStale = true; renderMain(); toast('Log columns saved.'); break;
@@ -19192,7 +19199,7 @@ const MENUS = [
   ['Project', [['New borehole', 'new'], ['Monitoring round…', 'round'], ['Copy details to all boreholes…', 'apply-project'], '-', ['Site drawing…', 'site-img'], ['Import locations…', 'imp-loc'], ['Import shapes…', 'imp-shp'], ['Add imagery…', 'imp-img'], '-', ['Remove example boreholes', 'clear-examples']]],
   ['Boreholes', [['Export this borehole (.bh)…', 'save-bh'], ['Add boreholes from another file (.bhp, .bhlog, .bh)…', 'imp-bh'], '-', ['Log step by step', 'qlog', 'Mod+L'], ['Add sample', 'quick'], ['Drilling note', 'quick-note'], '-', ['Check log', 'check-log'], ['Mark ready for review', 'to-review'], ['Issue…', 'issue'], ['Revise', 'revise'], ['Comments', 'comments'], ['History', 'history'], '-',
     ['Duplicate', 'duplicate'], ['Save as template', 'bh-tpl'], ['Delete…', 'delete']]],
-  ['Tools', [['Find anything…', 'find', 'Mod+K'], ['Add-ons…', 'addons'], ['Log columns…', 'log-cols'], ['Graphs…', 'graphs'], ['Company, logo and initials…', 'settings'], '-', ['Load example: oil lease delineation', 'load-lloyd'], ['Load example: service-station plume', 'load-sk'], ['Load example: Dawn Lake excavation', 'load-dl'], ['Load example: cross-section and plume', 'load-xs']]],
+  ['Tools', [['Find anything…', 'find', 'Mod+K'], ['Add-ons…', 'addons'], ['Log columns…', 'log-cols'], ['Graphs…', 'graphs'], ['Company, logo and initials…', 'settings'], ['Team…', 'team'], '-', ['Load example: oil lease delineation', 'load-lloyd'], ['Load example: service-station plume', 'load-sk'], ['Load example: Dawn Lake excavation', 'load-dl'], ['Load example: cross-section and plume', 'load-xs']]],
   ['Reports', [['This log (PDF)', 'pdf-one', 'Mod+P'], ['All logs in the project (PDF)', 'pdf-all'], ['Report appendix (PDF)…', 'appendix'], ['Location plan (PDF)', 'plan-pdf'], '-', ['Report editor', 'tab:compose'], ['Excel workbook…', 'export']]],
   ['Help', [['Tutorial: cross-section', 'tut-xsec'], ['Tutorial: groundwater model', 'tut-gwm'], '-', ['Keyboard shortcuts', 'shortcuts', 'F1'], ['Check for updates…', 'upd-check'], ['About Borehole Field Log', 'about']]],
 ];

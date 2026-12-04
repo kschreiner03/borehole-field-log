@@ -1,0 +1,62 @@
+rules_version = '2';
+// Team mode: who may read and change what. The app hides what you can't do, but these rules are what actually stop it.
+// team/info: the team's name and owner. members/{uid}: role admin (manages the team, edits), logger (edits) or viewer (reads).
+// invites/{email}: an admin's invitation; whoever signs in with that address, once verified, joins with that role.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verified() { return request.auth.token.email_verified == true; }
+    function memberPath(uid) { return /databases/$(database)/documents/members/$(uid); }
+    function invitePath(e) { return /databases/$(database)/documents/invites/$(e); }
+    function isMember() { return signedIn() && exists(memberPath(request.auth.uid)); }
+    function myRole() { return get(memberPath(request.auth.uid)).data.role; }
+    function isAdmin() { return isMember() && myRole() == 'admin'; }
+    function canEdit() { return isMember() && myRole() in ['admin', 'logger']; }
+    function owner() { return get(/databases/$(database)/documents/team/info).data.owner; }
+    function memberShape() { return request.resource.data.keys().hasOnly(['role', 'name', 'email', 'joined', 'lastSeen']) && request.resource.data.email == myEmail(); }
+
+    // the first person to sign in sets the team up and owns it; admins may rename it; ownership never moves here
+    match /team/info {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid && request.resource.data.keys().hasOnly(['owner', 'name', 'created']);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+      allow delete: if false;
+    }
+
+    match /invites/{email} {
+      allow read: if isAdmin() || (signedIn() && myEmail() == email);
+      allow create, update: if isAdmin() && email == email.lower() && request.resource.data.email == email
+        && request.resource.data.role in ['admin', 'logger', 'viewer'] && request.resource.data.keys().hasOnly(['email', 'role', 'invitedBy', 'at']);
+      // admins revoke; the invited person uses it up when they join
+      allow delete: if isAdmin() || (signedIn() && verified() && myEmail() == email);
+    }
+
+    match /members/{uid} {
+      allow read: if isMember() || (signedIn() && request.auth.uid == uid);
+      // you only ever add yourself: as admin when you are setting the team up, or with the role you were invited to, from a verified address
+      allow create: if signedIn() && request.auth.uid == uid && memberShape() && (
+        (request.resource.data.role == 'admin' && getAfter(/databases/$(database)/documents/team/info).data.owner == uid)
+        || (verified() && exists(invitePath(myEmail())) && request.resource.data.role == get(invitePath(myEmail())).data.role));
+      // admins change other people's roles (never the owner's); anyone keeps their own name and last-active time up to date
+      allow update: if (isAdmin() && uid != owner() && uid != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) && request.resource.data.role in ['admin', 'logger', 'viewer'])
+        || (signedIn() && request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'lastSeen']));
+      // admins remove people; anyone but the owner may leave
+      allow delete: if uid != owner() && (isAdmin() || (signedIn() && request.auth.uid == uid));
+    }
+
+    // who's online and which borehole they have open: members see everyone's, and each person writes only their own
+    match /presence/{uid} {
+      allow read: if isMember();
+      allow create, update: if isMember() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['name', 'bh', 'page', 'at']);
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+    }
+
+    match /boreholes/{id} { allow read: if isMember(); allow write: if canEdit(); }
+    match /settings/{id} { allow read: if isMember(); allow write: if canEdit(); }
+
+    // anything else is closed
+    match /{other=**} { allow read, write: if false; }
+  }
+}

@@ -6,3 +6,4 @@ resources/legacy/
 *.log
 resources/mf6/*/mf6
 resources/mf6/*/mf6.exe
+*-debug.log
